@@ -56,10 +56,19 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
         const result = await loginToBackend(email.trim(), password);
         user = result.user as UserType;
       } catch (backendErr: any) {
-        // Produksi: TIDAK ada login cadangan (password bawaan / admin sintetis).
-        // Tampilkan alasan asli dari server agar kegagalan login terlihat jelas.
-        if (import.meta.env.PROD) {
-          setErrorMessage(backendErr?.message || 'Login gagal. Periksa email dan kata sandi.');
+        const isNetworkErr =
+          backendErr &&
+          (backendErr.name === 'TypeError' ||
+            String(backendErr.message).toLowerCase().includes('fetch') ||
+            String(backendErr.message).includes('Failed') ||
+            String(backendErr.message).includes('5000'));
+
+        // Produksi: TIDAK ada login cadangan sama sekali (password bawaan / admin sintetis),
+        // termasuk saat server tidak terjangkau — token cadangan selalu ditolak server (403)
+        // sehingga admin tampak login padahal semua simpan data gagal diam-diam.
+        // Mode dev: cadangan hanya dipakai saat backend tidak terjangkau.
+        if (import.meta.env.PROD || !isNetworkErr) {
+          setErrorMessage(backendErr?.message || 'Email atau kata sandi administrator salah.');
           return;
         }
         const users = getFromDB<UserType>('users');
