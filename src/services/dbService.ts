@@ -32,7 +32,7 @@ export function getAuthToken(): string | null {
     if (!token) return null;
     // Produksi: token demo/admin palsu (sisa fallback lama) selalu ditolak server (403).
     // Buang otomatis agar tidak ada sesi "login semu" yang gagal menyimpan ke server.
-    if (import.meta.env.PROD && /^(demo|admin)_token_/.test(token)) {
+    if (import.meta.env.PROD && /^(demo|admin|auth)_token_/.test(token)) {
       clearAuthSession();
       return null;
     }

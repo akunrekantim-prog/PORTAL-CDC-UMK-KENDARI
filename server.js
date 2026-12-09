@@ -1809,7 +1809,13 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
 // ── DELETE — FIX CRITICAL SQLi: pakai Prisma delete (parameterized), bukan raw SQL ─
 
 // POST /api/admin/sync-from-supabase — Sinkronisasi manual dari Supabase ke PostgreSQL
+// Bridge Supabase NONAKTIF secara default: server kampus memakai PostgreSQL lokal sebagai
+// satu-satunya sumber data. Aktifkan hanya untuk migrasi sekali jalan: ENABLE_SUPABASE_SYNC=true
+const SUPABASE_SYNC_ENABLED = process.env.ENABLE_SUPABASE_SYNC === 'true';
 app.post('/api/admin/sync-from-supabase', authenticateToken, requireAdmin, async (req, res) => {
+  if (!SUPABASE_SYNC_ENABLED) {
+    return res.status(403).json({ success: false, error: 'Sinkronisasi Supabase dinonaktifkan (set ENABLE_SUPABASE_SYNC=true untuk migrasi).' });
+  }
   try {
     const stats = await runFullSync(prisma);
     res.json({ success: true, message: 'Sinkronisasi dari Supabase selesai', stats });
@@ -1925,11 +1931,13 @@ app.listen(PORT, async () => {
 
   // Auto-migration: tambah kolom profil JSON jika belum ada (idempotent, safe to re-run)
   // Dijalankan saat startup di Railway agar tidak perlu prisma migrate manual.
-    // Auto-sync database dari Supabase saat boot jika database kampus kosong
-  try {
-    await autoSyncDatabaseOnBoot(prisma);
-  } catch (syncErr) {
-    console.warn('⚠️ [Auto-Sync Boot Warning]:', syncErr?.message);
+  // Auto-sync dari Supabase saat boot — hanya jika diaktifkan eksplisit (lihat SUPABASE_SYNC_ENABLED).
+  if (SUPABASE_SYNC_ENABLED) {
+    try {
+      await autoSyncDatabaseOnBoot(prisma);
+    } catch (syncErr) {
+      console.warn('⚠️ [Auto-Sync Boot Warning]:', syncErr?.message);
+    }
   }
 
   if (isProd) {

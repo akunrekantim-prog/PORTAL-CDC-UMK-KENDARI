@@ -9,7 +9,9 @@
  * 2. Jika kosong (atau belum ada Admin), tarik data otomatis dari REST API Supabase (HTTPS port 443).
  * 3. Jika koneksi outbound ke Supabase terblokir firewall kampus, otomatis gunakan snapshot data
  *    lokal (scripts/supabase_snapshot.json) sebagai fallback 100% aman.
- * 4. Memastikan akun Admin `admin@umkendari.ac.id` memiliki password bcrypt yang valid (`admin123!`).
+ * 4. Akun yang dibuat dari sync memakai password dari env DEFAULT_ADMIN_PASSWORD / DEFAULT_USER_PASSWORD,
+ *    atau password ACAK bila env kosong (set ulang via scripts/create_admin.ts).
+ *    Password akun yang sudah ada TIDAK PERNAH ditimpa.
  * 5. Menyediakan endpoint admin `/api/admin/sync-from-supabase` untuk sinkronisasi manual kapan saja.
  */
 
@@ -17,6 +19,10 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
+
+// Password bawaan yang diketahui publik (admin123!/password) tidak boleh dipakai: repo ini publik.
+const bootstrapPassword = (envKey) => process.env[envKey] || crypto.randomBytes(24).toString('hex');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -83,8 +89,8 @@ export async function runFullSync(prisma) {
     let users = await fetchSupabaseTable('users');
     if (!users || users.length === 0) users = snapshot.users || [];
 
-    const defaultAdminHash = await bcrypt.hash('admin123!', 10);
-    const defaultUserHash = await bcrypt.hash('password', 10);
+    const defaultAdminHash = await bcrypt.hash(bootstrapPassword('DEFAULT_ADMIN_PASSWORD'), 10);
+    const defaultUserHash = await bcrypt.hash(bootstrapPassword('DEFAULT_USER_PASSWORD'), 10);
 
     for (const u of users) {
       if (!u.email) continue;
@@ -99,8 +105,8 @@ export async function runFullSync(prisma) {
           name: u.name || (isAdmin ? 'Operator CDC UM Kendari' : 'Pengguna CDC'),
           role,
           status,
-          phone: u.phone || null,
-          ...(isAdmin ? { password: defaultAdminHash } : {})
+          phone: u.phone || null
+          // Password akun yang sudah ada sengaja TIDAK ditimpa.
         },
         create: {
           id: u.id || `usr_${Date.now().toString(36)}`,
@@ -351,7 +357,7 @@ export async function autoSyncDatabaseOnBoot(prisma) {
       // Pastikan akun admin@umkendari.ac.id selalu aktif dan password siap digunakan
       const adminUser = await prisma.user.findFirst({ where: { email: 'admin@umkendari.ac.id' } });
       if (!adminUser) {
-        const defaultAdminHash = await bcrypt.hash('admin123!', 10);
+        const defaultAdminHash = await bcrypt.hash(bootstrapPassword('DEFAULT_ADMIN_PASSWORD'), 10);
         await prisma.user.create({
           data: {
             id: 'a1b2c3d4-0001-0001-0001-000000000001',
