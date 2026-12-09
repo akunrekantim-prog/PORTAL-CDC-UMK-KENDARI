@@ -56,6 +56,12 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
         const result = await loginToBackend(email.trim(), password);
         user = result.user as UserType;
       } catch (backendErr: any) {
+        // Produksi: TIDAK ada login cadangan (password bawaan / admin sintetis).
+        // Tampilkan alasan asli dari server agar kegagalan login terlihat jelas.
+        if (import.meta.env.PROD) {
+          setErrorMessage(backendErr?.message || 'Login gagal. Periksa email dan kata sandi.');
+          return;
+        }
         const users = getFromDB<UserType>('users');
         const cleanEmail = email.trim().toLowerCase();
         let matched = users.find((u) => u.email.toLowerCase() === cleanEmail);

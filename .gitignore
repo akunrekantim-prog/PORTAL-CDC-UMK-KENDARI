@@ -31,3 +31,6 @@ playwright/.cache/
 .kilo/
 .hermes/
 
+
+# Upload gambar lokal (data server, jangan di-commit)
+uploads/

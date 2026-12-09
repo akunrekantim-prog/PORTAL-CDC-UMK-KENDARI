@@ -30,6 +30,12 @@ export function getAuthToken(): string | null {
     const token = localStorage.getItem('cdc_auth_token');
     const expiry = Number(localStorage.getItem('cdc_token_expiry') || '0');
     if (!token) return null;
+    // Produksi: token demo/admin palsu (sisa fallback lama) selalu ditolak server (403).
+    // Buang otomatis agar tidak ada sesi "login semu" yang gagal menyimpan ke server.
+    if (import.meta.env.PROD && /^(demo|admin)_token_/.test(token)) {
+      clearAuthSession();
+      return null;
+    }
     if (expiry && Date.now() > expiry) {
       clearAuthSession();
       return null;
@@ -362,6 +368,16 @@ export async function loginToBackend(email: string, password: string): Promise<B
     console.warn(`⚠️ [Backend Auth Warning] Tidak dapat menembak endpoint produksi (${API_BASE_URL}/login). Memeriksa fallback lokal.`);
   }
 
+  // Produksi: JANGAN pernah membuat token demo. Server menolak token itu (403),
+  // sehingga admin tampak login padahal semua simpan data gagal diam-diam.
+  if (import.meta.env.PROD) {
+    throw new Error(
+      isStaticFallback || !response
+        ? 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.'
+        : 'Login gagal. Periksa email dan kata sandi Anda.'
+    );
+  }
+
   // Static Hosting Fallback (Firebase Hosting / Demo Mode tanpa live Node server)
   const users = getFromDB<any>('users') || [];
   const matchedUser = users.find(
@@ -549,6 +565,24 @@ async function sendSyncRequest(entity: string, payload: any): Promise<any> {
   }
   console.log(`✅ [Supabase API Sync] ${entity} tersimpan ke Supabase PostgreSQL:`, data);
   return (data as any).result ?? data;
+}
+
+/** Ambil profil user yang sedang login dari server (untuk memulihkan sesi saat reload). */
+export async function fetchCurrentUser(): Promise<any | null> {
+  const headers = authHeaders();
+  if (!headers.Authorization) return null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/me`, { headers, credentials: 'include' });
+    if (res.status === 401 || res.status === 403) {
+      clearAuthSession();
+      return null;
+    }
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return data?.user ? normalizeRecord('users', data.user) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function deleteFromSupabase(table: string, id: string): Promise<boolean> {
