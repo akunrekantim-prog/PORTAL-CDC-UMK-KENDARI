@@ -122,7 +122,12 @@ export default function App() {
 
         if (sessionId && isTokenValid) {
           const users = getFromDB<UserType>('users');
-          const restoredUser = users.find((u) => u.id === sessionId);
+          let restoredUser: UserType | undefined | null = users.find((u) => u.id === sessionId);
+          // Cache lokal tidak memuat user (public-data tidak mengirim users) → minta ke server.
+          if (!restoredUser) {
+            const { fetchCurrentUser } = await import('./services/dbService');
+            restoredUser = (await fetchCurrentUser()) as UserType | null;
+          }
           if (restoredUser && (restoredUser.status === 'active' || restoredUser.status === 'pending')) {
             setCurrentUser(restoredUser);
             // Setelah restore user, coba tarik data live penuh dari Supabase

@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 import cookieParser from 'cookie-parser';
 import crypto from 'crypto';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
@@ -44,7 +45,7 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ["'self'", 'data:', 'https:', 'blob:'],
-      connectSrc: ["'self'", 'https://*.supabase.co', 'https://*.supabase.in', 'http://localhost:5000', 'http://localhost:3000', 'http://127.0.0.1:3000', 'http://127.0.0.1:5000'],
+      connectSrc: ["'self'", 'data:', 'blob:', 'http://localhost:5000', 'http://localhost:3000', 'http://127.0.0.1:3000', 'http://127.0.0.1:5000'],
       frameAncestors: ["'none'"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
@@ -207,6 +208,21 @@ app.get('/api/health', async (req, res) => {
   } catch (error) {
     console.error('[Health Check Error]:', error);
     res.status(500).json({ status: 'error', message: 'Database connection failed' });
+  }
+});
+
+// GET /api/me — pulihkan sesi dari token (dipakai frontend saat reload halaman)
+app.get('/api/me', authenticateToken, apiLimiter, async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { id: true, name: true, email: true, phone: true, role: true, status: true, photoUrl: true, createdAt: true, lastLoginAt: true }
+    });
+    if (!user) return res.status(401).json({ error: 'Akun tidak ditemukan.' });
+    res.json({ success: true, user });
+  } catch (error) {
+    console.error('[Express API /me Error]:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -734,7 +750,7 @@ const SYNC_FIELDS = {
     bannerImage:    'photourl',
     imageUrl:       'photourl',
     flyer:          'photourl',
-    flyers:         'stringArr',
+    flyers:         'photourlArr',
     sumber:         'string',
     linkEksternal:  'string',
     jenisPekerjaan: 'string',
@@ -1065,6 +1081,11 @@ const FIELD_RULES = {
     const d = new Date(v);
     return Number.isNaN(d.getTime()) ? null : d;
   },
+  // photourlArr: daftar gambar (mis. flyers lowongan). JANGAN pakai stringArr untuk
+  // gambar: stringArr memotong tiap elemen ke 500 karakter → data URL rusak.
+  photourlArr: (v) => (Array.isArray(v)
+    ? v.slice(0, 10).map((x) => FIELD_RULES.photourl(x)).filter(Boolean)
+    : []),
 };
 
 // Field wajib saat CREATE (selain id). Dipakai untuk pesan error yang jelas.
@@ -1093,6 +1114,17 @@ const REQUIRED_ON_CREATE = {
  * Bangun objek data dari payload mentah sesuai allowlist entity.
  * Mengembalikan { data, ignored } — `ignored` = field dikirim tapi tak dikenal.
  */
+// Helper untuk handler yang memetakan kolom secara eksplisit.
+function cleanStr(v, max) {
+  if (v === undefined || v === null) return '';
+  return String(v).trim().slice(0, max);
+}
+function toDateOr(v, fallback) {
+  if (!v) return fallback;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? fallback : d;
+}
+
 function buildSyncData(entity, payload) {
   const spec = SYNC_FIELDS[entity];
   if (!spec) return { data: {}, ignored: [] };
@@ -1725,8 +1757,18 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
     if (entity === 'campus_hiring' || entity === 'campus_hirings') {
       if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
       const chId = payload.id || `ch_${Date.now().toString(36)}`;
-      const { data } = buildSyncData('campus_hirings', payload);
-      data.deskripsi = JSON.stringify(payload); // Workaround: simpan payload utuh
+      // Model CampusHiring hanya punya kolom di bawah. Field frontend lain (judul,
+      // waktu, persyaratan, posisiBuka, dst.) disimpan utuh di `deskripsi` (JSON)
+      // dan dibaca kembali oleh normalizeRecord di frontend.
+      const data = {
+        namaInstansi: cleanStr(payload.namaPerusahaan || payload.namaInstansi || payload.judul, 300) || 'Campus Hiring',
+        logoUrl: cleanStr(payload.logoPerusahaan || payload.logoUrl || payload.bannerUrl, 2_000_000) || null,
+        tanggal: toDateOr(payload.tanggal, new Date()),
+        lokasi: cleanStr(payload.lokasi, 500) || null,
+        deskripsi: JSON.stringify(payload),
+        linkDaftar: cleanStr(payload.linkFormDaftar || payload.linkDaftar || payload.linkVirtual, 1000) || null,
+        status: cleanStr(payload.status, 50) || 'buka',
+      };
       const result = await prisma.campusHiring.upsert({
         where: { id: payload.id || '' },
         update: data,
@@ -1738,8 +1780,17 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
     if (entity === 'job_fair_event' || entity === 'job_fair_events') {
       if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
       const jfId = payload.id || `jf_${Date.now().toString(36)}`;
-      const { data } = buildSyncData('job_fair_events', payload);
-      data.deskripsi = JSON.stringify(payload); // Workaround: simpan payload utuh
+      // Lihat catatan campus hiring: kolom asli + payload utuh di `deskripsi`.
+      const mulai = toDateOr(payload.tanggalMulai || payload.tanggal, new Date());
+      const data = {
+        judul: cleanStr(payload.judul, 300) || 'Job Fair',
+        deskripsi: JSON.stringify(payload),
+        tanggalMulai: mulai,
+        tanggalSelesai: toDateOr(payload.tanggalSelesai, null),
+        lokasi: cleanStr(payload.lokasi, 500) || null,
+        bannerUrl: cleanStr(payload.bannerUrl, 2_000_000) || null,
+        status: cleanStr(payload.status, 50) || 'buka',
+      };
       const result = await prisma.jobFairEvent.upsert({
         where: { id: payload.id || '' },
         update: data,
@@ -1758,7 +1809,13 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
 // ── DELETE — FIX CRITICAL SQLi: pakai Prisma delete (parameterized), bukan raw SQL ─
 
 // POST /api/admin/sync-from-supabase — Sinkronisasi manual dari Supabase ke PostgreSQL
+// Bridge Supabase NONAKTIF secara default: server kampus memakai PostgreSQL lokal sebagai
+// satu-satunya sumber data. Aktifkan hanya untuk migrasi sekali jalan: ENABLE_SUPABASE_SYNC=true
+const SUPABASE_SYNC_ENABLED = process.env.ENABLE_SUPABASE_SYNC === 'true';
 app.post('/api/admin/sync-from-supabase', authenticateToken, requireAdmin, async (req, res) => {
+  if (!SUPABASE_SYNC_ENABLED) {
+    return res.status(403).json({ success: false, error: 'Sinkronisasi Supabase dinonaktifkan (set ENABLE_SUPABASE_SYNC=true untuk migrasi).' });
+  }
   try {
     const stats = await runFullSync(prisma);
     res.json({ success: true, message: 'Sinkronisasi dari Supabase selesai', stats });
@@ -1816,6 +1873,42 @@ app.delete('/api/:table/:id', authenticateToken, writeLimiter, async (req, res) 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, 'dist');
 
+// ── Upload gambar lokal → folder uploads/ (menggantikan Supabase Storage) ──
+const uploadsDir = path.join(__dirname, 'uploads');
+const UPLOAD_FOLDERS = new Set(['berita', 'konten', 'lowongan', 'team', 'profile', 'galeri', 'hero']);
+const detectImageExt = (b) => {
+  if (b.length < 12) return null;
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
+  if (b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP') return 'webp';
+  if (b.slice(0, 3).toString() === 'GIF') return 'gif';
+  return null;
+};
+app.post('/api/upload', authenticateToken, writeLimiter,
+  express.raw({ type: ['image/*', 'application/octet-stream'], limit: '8mb' }),
+  async (req, res) => {
+    try {
+      const folder = String(req.query.folder || 'berita');
+      if (!UPLOAD_FOLDERS.has(folder)) return res.status(400).json({ error: 'Folder tidak valid.' });
+      // Hanya admin untuk konten; user biasa hanya boleh foto profil.
+      if (req.user?.role !== 'ADMIN' && folder !== 'profile') return res.status(403).json({ error: 'Akses ditolak.' });
+      const buf = req.body;
+      if (!Buffer.isBuffer(buf) || buf.length === 0) return res.status(400).json({ error: 'File kosong.' });
+      const ext = detectImageExt(buf); // validasi dari isi file, bukan dari header klien
+      if (!ext) return res.status(400).json({ error: 'Hanya gambar JPG/PNG/WEBP/GIF.' });
+      const dir = path.join(uploadsDir, folder);
+      await fs.promises.mkdir(dir, { recursive: true });
+      const name = `${Date.now()}_${crypto.randomBytes(5).toString('hex')}.${ext}`;
+      await fs.promises.writeFile(path.join(dir, name), buf);
+      res.json({ success: true, url: `/uploads/${folder}/${name}` });
+    } catch (err) {
+      console.error('[Upload Error]:', err);
+      res.status(500).json({ error: 'Gagal menyimpan file.' });
+    }
+  }
+);
+app.use('/uploads', express.static(uploadsDir, { maxAge: '7d', index: false, setHeaders: (r) => r.setHeader('X-Content-Type-Options', 'nosniff') }));
+
 app.use(express.static(distDir));
 
 // SPA fallback: semua GET non-/api diarahkan ke index.html agar deep link
@@ -1838,11 +1931,13 @@ app.listen(PORT, async () => {
 
   // Auto-migration: tambah kolom profil JSON jika belum ada (idempotent, safe to re-run)
   // Dijalankan saat startup di Railway agar tidak perlu prisma migrate manual.
-    // Auto-sync database dari Supabase saat boot jika database kampus kosong
-  try {
-    await autoSyncDatabaseOnBoot(prisma);
-  } catch (syncErr) {
-    console.warn('⚠️ [Auto-Sync Boot Warning]:', syncErr?.message);
+  // Auto-sync dari Supabase saat boot — hanya jika diaktifkan eksplisit (lihat SUPABASE_SYNC_ENABLED).
+  if (SUPABASE_SYNC_ENABLED) {
+    try {
+      await autoSyncDatabaseOnBoot(prisma);
+    } catch (syncErr) {
+      console.warn('⚠️ [Auto-Sync Boot Warning]:', syncErr?.message);
+    }
   }
 
   if (isProd) {

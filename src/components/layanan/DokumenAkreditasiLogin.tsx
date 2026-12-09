@@ -72,7 +72,8 @@ export default function DokumenAkreditasiLogin({
             String(backendErr.message).includes('Failed') ||
             String(backendErr.message).includes('5000'));
 
-        if (isNetworkErr) {
+        // Produksi: tidak ada login cadangan (token cadangan selalu ditolak server).
+        if (isNetworkErr && !import.meta.env.PROD) {
           const users = getFromDB<UserType>('users');
           const cleanEmail = email.trim().toLowerCase();
           const matched = users.find((u) => u.email.toLowerCase() === cleanEmail);

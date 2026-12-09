@@ -82,7 +82,7 @@ import {
   trackAndGetVisitorCount
 } from '../data';
 import { uploadTeamMemberPhoto, uploadContentImage, uploadDataUrlToStorage } from '../config/supabase';
-import { registerToBackend } from '../services/dbService';
+import { registerToBackend, deleteFromSupabase } from '../services/dbService';
 import ImageCropperModal from './common/ImageCropperModal';
 import {
   LayoutDashboard,
@@ -849,6 +849,23 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
   };
 
+  // Sync ke server berjalan di latar belakang; tampilkan error agar admin tahu
+  // data belum tersimpan di server (dan karenanya tidak terlihat di device lain).
+  useEffect(() => {
+    const onSyncError = (e: Event) => {
+      const d = (e as CustomEvent).detail || {};
+      triggerToast(
+        'error',
+        d.isAuthError
+          ? 'Data BELUM tersimpan di server (sesi login habis). Login ulang lalu simpan lagi.'
+          : `Data BELUM tersimpan di server (${d.key}): ${d.message}`
+      );
+    };
+    window.addEventListener('cdc_sync_error', onSyncError);
+    return () => window.removeEventListener('cdc_sync_error', onSyncError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /* =========================================================
    *  SIDEBAR
    * =======================================================*/
@@ -1258,7 +1275,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
     const file = e.target.files?.[0];
     if (file) {
       try {
-        triggerToast('info', 'Mengunggah foto ke Cloud Storage...');
+        triggerToast('info', 'Mengunggah foto ke server...');
         const cloudUrl = await uploadContentImage(file, 'berita');
         if (cloudUrl) {
           insertFormattedInlineImage(cloudUrl, alignPos);
@@ -1818,9 +1835,9 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
         if (eJenis === 'event') {
           setEPosterImage(cloudUrl);
         }
-        triggerToast('success', 'Foto berhasil diunggah ke Supabase Cloud Storage!');
+        triggerToast('success', 'Foto berhasil diunggah ke server.');
       } else {
-        triggerToast('info', 'Foto dikompresi lokal & siap disimpan.');
+        triggerToast('error', 'Foto GAGAL diunggah ke server — hanya tersimpan di browser ini dan tidak akan tampil di device lain. Coba upload ulang.');
       }
     } catch (err) {
       console.error('Error saat upload thumbnail:', err);
@@ -1966,6 +1983,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
         if (cloudUrl) {
           finalThumbnail = cloudUrl;
           setEThumbnail(cloudUrl);
+        } else {
+          triggerToast('error', 'Gambar gagal diunggah ke server; di device lain gambar tidak akan tampil.');
         }
       } catch (uploadErr) {
         console.warn('[Storage] Gagal mengunggah base64 ke storage saat simpan:', uploadErr);
@@ -2325,6 +2344,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
     if (confirm(`Hapus agenda Campus Hiring "${item.judul}"?`)) {
       const currentList = getCampusHiring().filter((i) => i.id !== item.id);
       saveCampusHiring(currentList);
+      deleteFromSupabase('campus_hirings', item.id).catch((e) =>
+        triggerToast('error', `Agenda belum terhapus di server: ${e?.message || e}`));
       setCampusHiringItems(currentList);
       reloadAll();
       if (onReloadData) onReloadData();
@@ -2421,6 +2442,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
     if (confirm(`Hapus Job Fair "${item.judul}"?`)) {
       const currentList = getJobFair().filter((i) => i.id !== item.id);
       saveJobFair(currentList);
+      deleteFromSupabase('job_fair_events', item.id).catch((e) =>
+        triggerToast('error', `Job Fair belum terhapus di server: ${e?.message || e}`));
       setJobFairItems(currentList);
       reloadAll();
       if (onReloadData) onReloadData();
@@ -9506,7 +9529,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                   // 1. Pastikan foto terunggah ke Cloud Storage jika masih berupa data URL Base64
                   let finalPhotoUrl = angFotoUrl.trim();
                   if (finalPhotoUrl && finalPhotoUrl.startsWith('data:image/')) {
-                    triggerToast('info', 'Mengunggah foto profil ke Cloud Storage...');
+                    triggerToast('info', 'Mengunggah foto profil ke server...');
                     try {
                       const cloudUrl = await uploadDataUrlToStorage(finalPhotoUrl, 'team');
                       if (cloudUrl) {
@@ -9633,13 +9656,13 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                   const uploadedUrl = await uploadTeamMemberPhoto(croppedFile);
                   if (uploadedUrl) {
                     setAngFotoUrl(uploadedUrl);
-                    triggerToast('success', 'Foto profil berhasil di-crop & diunggah ke Cloud Storage!');
+                    triggerToast('success', 'Foto profil berhasil di-crop & diunggah ke server!');
                   } else {
                     // Fallback upload data URL ke storage
                     const cloudUrl = await uploadDataUrlToStorage(croppedDataUrl, 'team');
                     if (cloudUrl) {
                       setAngFotoUrl(cloudUrl);
-                      triggerToast('success', 'Foto profil berhasil di-crop & diunggah ke Cloud Storage!');
+                      triggerToast('success', 'Foto profil berhasil di-crop & diunggah ke server!');
                     } else {
                       setAngFotoUrl(croppedDataUrl);
                       triggerToast('success', 'Foto profil berhasil di-crop & siap disimpan!');

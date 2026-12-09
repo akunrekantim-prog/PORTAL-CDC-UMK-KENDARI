@@ -3224,6 +3224,9 @@ export function saveToDB<T>(key: DBKey, data: T[]) {
       } else {
         console.error(`[Sync GAGAL → Supabase] entity=${key}:`, msg);
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('cdc_sync_error', { detail: { key, message: msg, isAuthError } }));
+      }
     }
   }, 0);
 }
@@ -4551,7 +4554,37 @@ export const SEED_CAMPUS_HIRING: CampusHiringItem[] = [
   }
 ];
 
+// Data contoh (SEED_*) hanya untuk mode dev. Di produksi tidak pernah ditampilkan
+// atau dikirim ke server, agar event fiktif tidak tercampur dengan data asli.
+const isSeedId = (id: string, seeds: { id: string }[]) => seeds.some((x) => x.id === id);
+
+function readServerList<T extends { id: string }>(memKey: string, storageKey: string, seeds: { id: string }[]): T[] {
+  const fromMem = MEMORY_DB[memKey] as T[];
+  let list: T[] = [];
+  if (Array.isArray(fromMem)) {
+    list = fromMem;
+  } else {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(parsed)) list = parsed;
+    } catch { /* abaikan */ }
+  }
+  return list.filter((i) => i && !isSeedId(i.id, seeds));
+}
+
+function reportSyncError(key: string, id: string, e: any) {
+  const msg = e?.message || String(e);
+  console.error(`[Sync GAGAL] ${key} id=${id}:`, msg);
+  if (typeof window !== 'undefined') {
+    const isAuthError = /401|403|token|Belum login/i.test(msg);
+    window.dispatchEvent(new CustomEvent('cdc_sync_error', { detail: { key, message: msg, isAuthError } }));
+  }
+}
+
 export function getCampusHiring(): CampusHiringItem[] {
+  if (import.meta.env.PROD) {
+    return readServerList<CampusHiringItem>('campus_hiring', 'cdc_umk_campus_hiring', SEED_CAMPUS_HIRING);
+  }
   const fromMem = MEMORY_DB['campus_hiring'] as CampusHiringItem[];
   if (Array.isArray(fromMem) && fromMem.length >= SEED_CAMPUS_HIRING.length) {
     return fromMem;
@@ -4571,14 +4604,16 @@ export function getCampusHiring(): CampusHiringItem[] {
 }
 
 export function saveCampusHiring(items: CampusHiringItem[]): void {
-  localStorage.setItem('cdc_umk_campus_hiring', JSON.stringify(items));
-  // FIX: sync setiap item ke Supabase (fire-and-forget)
+  const real = import.meta.env.PROD ? items.filter((i) => !isSeedId(i.id, SEED_CAMPUS_HIRING)) : items;
+  MEMORY_DB['campus_hiring'] = real;
+  try { localStorage.setItem('cdc_umk_campus_hiring', JSON.stringify(real)); } catch { /* kuota */ }
+  // Sync setiap item ke server (PostgreSQL lokal)
   setTimeout(async () => {
-    for (const item of items) {
+    for (const item of real) {
       try {
         await syncCampusHiringToSupabase(item);
       } catch (e: any) {
-        console.error('[Sync GAGAL → Supabase] campus_hiring id=' + item.id + ':', e?.message || e);
+        reportSyncError('campus_hiring', item.id, e);
       }
     }
   }, 0);
@@ -4709,6 +4744,9 @@ export const SEED_JOB_FAIR: JobFairItem[] = [
 ];
 
 export function getJobFair(): JobFairItem[] {
+  if (import.meta.env.PROD) {
+    return readServerList<JobFairItem>('job_fair', 'cdc_umk_job_fair', SEED_JOB_FAIR);
+  }
   const fromMem = MEMORY_DB['job_fair'] as JobFairItem[];
   if (Array.isArray(fromMem) && fromMem.length > 0) {
     return fromMem;
@@ -4728,14 +4766,15 @@ export function getJobFair(): JobFairItem[] {
 }
 
 export function saveJobFair(items: JobFairItem[]): void {
-  localStorage.setItem('cdc_umk_job_fair', JSON.stringify(items));
-  // FIX: sync setiap item ke Supabase (fire-and-forget)
+  const real = import.meta.env.PROD ? items.filter((i) => !isSeedId(i.id, SEED_JOB_FAIR)) : items;
+  MEMORY_DB['job_fair'] = real;
+  try { localStorage.setItem('cdc_umk_job_fair', JSON.stringify(real)); } catch { /* kuota */ }
   setTimeout(async () => {
-    for (const item of items) {
+    for (const item of real) {
       try {
         await syncJobFairToSupabase(item);
       } catch (e: any) {
-        console.error('[Sync GAGAL → Supabase] job_fair id=' + item.id + ':', e?.message || e);
+        reportSyncError('job_fair', item.id, e);
       }
     }
   }, 0);

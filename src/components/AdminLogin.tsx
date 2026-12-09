@@ -63,8 +63,12 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
             String(backendErr.message).includes('Failed') ||
             String(backendErr.message).includes('5000'));
 
-        if (!isNetworkErr) {
-          setErrorMessage(backendErr.message || 'Email atau kata sandi administrator salah.');
+        // Produksi: TIDAK ada login cadangan sama sekali (password bawaan / admin sintetis),
+        // termasuk saat server tidak terjangkau — token cadangan selalu ditolak server (403)
+        // sehingga admin tampak login padahal semua simpan data gagal diam-diam.
+        // Mode dev: cadangan hanya dipakai saat backend tidak terjangkau.
+        if (import.meta.env.PROD || !isNetworkErr) {
+          setErrorMessage(backendErr?.message || 'Email atau kata sandi administrator salah.');
           return;
         }
         const users = getFromDB<UserType>('users');
