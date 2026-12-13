@@ -52,6 +52,7 @@ import Dropdown from './Dropdown';
 import SocialShareBar, { WhatsAppWaIcon } from './ui/SocialShareBar';
 import { stripHtmlTags } from '../markdown';
 import { slugify } from '../utils/shareUtils';
+import { HeroSkeleton, JobCardSkeletonGrid, NewsCardSkeletonGrid, SidebarListSkeleton } from './ui/Skeleton';
 
 /* ─── Types ─────────────────────────────────── */
 const PRESTASI_SUB_LABELS: Record<string, string> = {
@@ -61,6 +62,8 @@ const PRESTASI_SUB_LABELS: Record<string, string> = {
 
 interface PublicLayoutProps {
   currentUser?: UserType | null;
+  /** true selama boot pertama (sebelum data publik selesai di-fetch) — dipakai untuk skeleton loading. */
+  isBooting?: boolean;
   currentTab: string;
   setTab: (tab: string) => void;
   lowongan: Lowongan[];
@@ -188,6 +191,7 @@ const POPULAR_LINKS = [
 
 export default function PublicLayout({
   currentUser,
+  isBooting = false,
   currentTab,
   setTab,
   lowongan,
@@ -551,11 +555,15 @@ export default function PublicLayout({
           <div id="tab-beranda">
 
             {/* ══ HERO SLIDER SECTION ══════════════════════════════════════════════ */}
-            <HeroSlider
-              setTab={setTab}
-              onNavigateToLogin={onNavigateToLogin}
-              onNavigateToRegister={onNavigateToRegister}
-            />
+            {isBooting ? (
+              <HeroSkeleton />
+            ) : (
+              <HeroSlider
+                setTab={setTab}
+                onNavigateToLogin={onNavigateToLogin}
+                onNavigateToRegister={onNavigateToRegister}
+              />
+            )}
 
 
             {/* ══ STATS STRIP ══════════════════════════════════════════════ */}
@@ -701,7 +709,9 @@ export default function PublicLayout({
                     </h3>
                   </div>
 
-                  {filteredLowongan.length === 0 ? (
+                  {isBooting && filteredLowongan.length === 0 ? (
+                    <JobCardSkeletonGrid count={6} />
+                  ) : filteredLowongan.length === 0 ? (
                     <div className="text-center py-12 bg-white rounded-2xl border border-slate-200 shadow-xs">
                       <Info className="w-10 h-10 text-slate-300 mx-auto mb-3" />
                       <div className="font-bold text-slate-600">Belum ada lowongan tersedia</div>
@@ -1085,7 +1095,7 @@ export default function PublicLayout({
 
 
                 {/* ── BERITA / ARTIKEL ──────────────────────────────── */}
-                {homeUnifiedNews.length > 0 && (
+                {(homeUnifiedNews.length > 0 || isBooting) && (
                   <section id="berita-home">
                     <div className="flex items-center justify-between mb-7">
                       <h3 className="text-xl sm:text-2xl font-extrabold text-[#1E3A8A]
@@ -1094,6 +1104,9 @@ export default function PublicLayout({
                         BERITA &amp; ARTIKEL TERKINI
                       </h3>
                     </div>
+                    {isBooting && homeUnifiedNews.length === 0 ? (
+                      <NewsCardSkeletonGrid count={4} />
+                    ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       {homeUnifiedNews.slice(0, 4).map(item => (
                         <motion.div
@@ -1155,6 +1168,7 @@ export default function PublicLayout({
                         </motion.div>
                       ))}
                     </div>
+                    )}
                   </section>
                 )}
 
@@ -1371,6 +1385,9 @@ export default function PublicLayout({
                     </h4>
                   </div>
                   <div className="p-4 space-y-3">
+                    {isBooting && publishedLowongan.length === 0 && (
+                      <SidebarListSkeleton count={4} />
+                    )}
                     {publishedLowongan.slice(0, 5).map(loker => (
                       <button
                         key={loker.id}
@@ -1401,7 +1418,7 @@ export default function PublicLayout({
                         </div>
                       </button>
                     ))}
-                    {publishedLowongan.length === 0 && (
+                    {!isBooting && publishedLowongan.length === 0 && (
                       <p className="text-slate-400 text-xs text-center py-4">Belum ada lowongan</p>
                     )}
                   </div>

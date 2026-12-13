@@ -66,6 +66,10 @@ export default function App() {
   const [viewingProgramId, setViewingProgramId] = useState<string | null>(null);
   const [viewingLayananDetailId, setViewingLayananDetailId] = useState<string | null>(null);
 
+  // Boot State: true sampai data publik pertama selesai di-fetch & di-render.
+  // Dipakai untuk menampilkan skeleton loading (bukan empty-state/layar kosong) di PublicLayout.
+  const [isBooting, setIsBooting] = useState<boolean>(true);
+
   // Authentication State
   const [currentUser, setCurrentUser] = useState<UserType | null>(null);
   // FIX #4-GUARD: Cegah URL watcher redirect ke login saat session restore sedang berjalan async.
@@ -112,6 +116,7 @@ export default function App() {
     async function loadData() {
       await initializeDB();
       reloadDatabase();
+      setIsBooting(false);
 
       // Session Restore: cek token & session_id di localStorage
       try {
@@ -706,6 +711,7 @@ export default function App() {
         {currentView === 'public' && !viewingLowonganId && !viewingBeritaSlug && !viewingProgramId && (
           <PublicLayout
             currentUser={currentUser}
+            isBooting={isBooting}
             currentTab={publicTab}
             setTab={handleSetPublicTab}
             lowongan={allLowongan}
