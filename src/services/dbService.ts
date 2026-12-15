@@ -84,6 +84,10 @@ function normalizeRecord(entity: string, row: any): any {
     // user: ACTIVE→active; lowongan: PUBLISHED→published; pengajuan: SUBMITTED→submitted
     out.status = out.status.toLowerCase();
   }
+  if ((entity === 'lowongan' || entity === 'lowongans' || entity === 'konten_karir' || entity === 'konten_karirs') && typeof out.tipe === 'string') {
+    // lowongan: KERJA→kerja; MAGANG→magang
+    out.tipe = out.tipe.toLowerCase();
+  }
   if (typeof out.statusKerjaSama === 'string') {
     const s = out.statusKerjaSama.toLowerCase();
     if (s === 'active' || s === 'approved' || s === 'aktif') out.statusKerjaSama = 'aktif';

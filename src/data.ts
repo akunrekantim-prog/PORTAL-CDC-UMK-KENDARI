@@ -425,6 +425,11 @@ export function sortJobsByNewest(jobs: Lowongan[]): Lowongan[] {
   });
 }
 
+/** Membandingkan tipe lowongan ('magang' | 'kerja') tanpa sensitif huruf besar/kecil. */
+export function isJobTipe(tipe: string | undefined | null, target: 'magang' | 'kerja'): boolean {
+  return String(tipe || '').trim().toLowerCase() === target;
+}
+
 export const SEED_LOWONGAN: Lowongan[] = [
   {
     id: 'low1',
@@ -2811,6 +2816,13 @@ if (typeof window !== 'undefined' && window.localStorage) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
             MEMORY_DB[key] = parsed;
+            if (key === 'lowongan') {
+              MEMORY_DB[key] = parsed.map((item: any) => ({
+                ...item,
+                ...(typeof item?.tipe === 'string' ? { tipe: item.tipe.toLowerCase() } : {}),
+                ...(typeof item?.status === 'string' ? { status: item.status.toLowerCase() } : {}),
+              }));
+            }
             if (key === 'dokumen_akreditasi') {
               // Sinkronkan prodi akreditasi 100% dengan seed resmi UM Kendari
               const seedMap = new Map(SEED_DOKUMEN_AKREDITASI.map(s => [s.id, s]));

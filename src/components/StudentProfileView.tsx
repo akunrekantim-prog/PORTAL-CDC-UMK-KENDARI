@@ -12,7 +12,8 @@ import {
   getValidSavedJobs,
   toggleSaveJob,
   DEFAULT_AVATAR_WA,
-  getCleanPhotoUrl
+  getCleanPhotoUrl,
+  isJobTipe
 } from '../data';
 import { uploadProfilePhoto } from '../config/supabase';
 import {
@@ -2351,7 +2352,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                         <div className="flex items-center gap-3 text-xs text-slate-500 font-normal">
                           <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" /> {job.lokasi}</span>
                           <span>•</span>
-                          <span className="flex items-center gap-1"><Briefcase className="w-3.5 h-3.5 text-slate-400 shrink-0" /> {job.tipe === 'magang' ? 'Magang' : 'Kerja'}</span>
+                          <span className="flex items-center gap-1"><Briefcase className="w-3.5 h-3.5 text-slate-400 shrink-0" /> {isJobTipe(job.tipe, 'magang') ? 'Magang' : 'Kerja'}</span>
                         </div>
                       </div>
 

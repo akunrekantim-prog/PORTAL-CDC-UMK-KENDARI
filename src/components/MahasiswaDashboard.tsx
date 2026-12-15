@@ -7,7 +7,8 @@ import {
 import {
   getFromDB,
   applyForJob,
-  updateUserProfile
+  updateUserProfile,
+  isJobTipe
 } from '../data';
 import {
   Search,
@@ -201,7 +202,7 @@ export default function MahasiswaDashboard({ user, onLogout, allLowongan, active
 
   // Filter jobs
   const filteredJobs = allLowongan.filter(job => {
-    if (job.status !== 'published') return false;
+    if (String(job.status || '').toLowerCase() !== 'published') return false;
 
     // Basic search
     if (keywordSearch && !job.judul.toLowerCase().includes(keywordSearch.toLowerCase()) && !job.namaInstansi.toLowerCase().includes(keywordSearch.toLowerCase())) {
@@ -210,7 +211,7 @@ export default function MahasiswaDashboard({ user, onLogout, allLowongan, active
     // Location filter
     if (locationFilter && !job.lokasi.toLowerCase().includes(locationFilter.toLowerCase())) return false;
     // Job type filter
-    if (jobTypeFilter && job.tipe !== jobTypeFilter) return false;
+    if (jobTypeFilter && !isJobTipe(job.tipe, jobTypeFilter === 'magang' ? 'magang' : 'kerja')) return false;
 
     // Simplistic start date & remote handling for mock
     if (remoteFilter === 'remote' && !job.lokasi.toLowerCase().includes('remote')) return false;

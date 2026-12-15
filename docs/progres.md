@@ -6,6 +6,43 @@ Repo: `D:\PORTAL-CDC-UMK-KENDARI`
 
 ---
 
+## Tanggal: 15 Desember 2026
+**Fokus Pekerjaan:** Normalisasi dan penyelarasan filter `tipe` lowongan (`kerja`/`KERJA` dan `magang`/`MAGANG`) secara *case-insensitive* agar lowongan dari database tampil konsisten di halaman **Job Info** (`/lowongan`), **Layanan → Internship** (`/magang`), dan seluruh dashboard.
+
+### Latar Belakang Masalah
+- Pada database PostgreSQL (`prisma/schema.prisma`) dan backend (`server.js`), enum `TipeLowongan` disimpan dalam huruf kapital (`KERJA` / `MAGANG`), sedangkan frontend (`src/types.ts` dan filter komponen) menggunakan huruf kecil (`kerja` / `magang`).
+- Fungsi `normalizeRecord()` di `src/services/dbService.ts` sebelumnya menormalkan `status` (`PUBLISHED` → `published`) dan `role`, namun belum menormalkan kolom `tipe` pada `lowongan`.
+- Akibatnya, lowongan live dari server tampil di **Info Karir CDC Terkini** dan **Dashboard Mahasiswa** (yang hanya memfilter `status === 'published'`), tetapi tidak lolos filter ketat `j.tipe === 'kerja'` di halaman **Job Info** (`/lowongan`) maupun `l.tipe === 'magang'` di **Layanan → Internship**.
+
+### Ringkasan Perubahan
+1. **Normalisasi `tipe` dari Backend & Cache Lokal (`src/services/dbService.ts`, `src/data.ts`):**
+   - Menambahkan normalisasi `out.tipe = out.tipe.toLowerCase()` di `normalizeRecord()` (`src/services/dbService.ts`) untuk entitas `lowongan` / `lowongans` dan `konten_karir` / `konten_karirs`.
+   - Menambahkan helper bersama `isJobTipe(tipe, target)` di `src/data.ts` untuk pencocokan tipe lowongan (`'kerja'` | `'magang'`) tanpa sensitif huruf besar/kecil.
+   - Menambahkan normalisasi `tipe` dan `status` ke huruf kecil saat memulihkan cache `lowongan` dari `localStorage` di `src/data.ts`.
+
+2. **Pembaruan Filter & Tampilan Tipe Lowongan di Komponen UI:**
+   - `src/components/PublicLayout.tsx`: memperbarui filter **Job Info** (`isJobTipe(j.tipe, 'kerja')`) dan pengecekan badge `INTERNSHIP` (`isJobTipe(item.tipe, 'magang')`).
+   - `src/components/layanan/Magang.tsx`: memperbarui filter **Layanan → Internship** agar mengecek `status` dan `tipe` secara *case-insensitive*.
+   - `src/components/MahasiswaDashboard.tsx`, `src/components/MitraDashboard.tsx`, `src/components/AdminDashboard.tsx`, `src/components/JobDetail.tsx`, dan `src/components/StudentProfileView.tsx`: mengganti perbandingan string ketat `tipe === 'magang'` / `'kerja'` dan filter status menjadi *case-insensitive* menggunakan `isJobTipe`.
+
+### File Diubah
+- **[MODIFY]** `src/services/dbService.ts` (normalisasi `out.tipe` ke huruf kecil pada `normalizeRecord`)
+- **[MODIFY]** `src/data.ts` (helper `isJobTipe` dan normalisasi cache `localStorage` `lowongan`)
+- **[MODIFY]** `src/components/PublicLayout.tsx` (filter Job Info dan badge `INTERNSHIP` *case-insensitive*)
+- **[MODIFY]** `src/components/layanan/Magang.tsx` (filter Internship *case-insensitive*)
+- **[MODIFY]** `src/components/MahasiswaDashboard.tsx` (filter lowongan dashboard mahasiswa *case-insensitive*)
+- **[MODIFY]** `src/components/MitraDashboard.tsx` (edit form, filter, dan badge tipe/status lowongan *case-insensitive*)
+- **[MODIFY]** `src/components/AdminDashboard.tsx` (label tipe lowongan admin *case-insensitive*)
+- **[MODIFY]** `src/components/JobDetail.tsx` (jenis pekerjaan & share options *case-insensitive*)
+- **[MODIFY]** `src/components/StudentProfileView.tsx` (label tipe pada lowongan tersimpan *case-insensitive*)
+- **[MODIFY]** `docs/progres.md` (entri laporan progres ini)
+
+### Verifikasi & Validasi
+- ✅ `npm run lint` (`tsc --noEmit`) — lolos tanpa error.
+- ✅ `npm run build` (`vite build`) — selesai dalam 5.03s, seluruh 2150 modul berhasil dibuild ke `dist/`.
+
+---
+
 ## Tanggal: 21 Oktober 2026
 **Oleh: ARYA APRIAWAN**
 **Fokus Pekerjaan:** Penyederhanaan dan perapihan tampilan detail card layout pada menu Layanan (Event Pengembangan Karir dan Magang) agar selaras dengan kesederhanaan dan keanggunan tampilan Berita & Artikel dengan menghapus tabel grid ringkasan kolom yang repetitif.

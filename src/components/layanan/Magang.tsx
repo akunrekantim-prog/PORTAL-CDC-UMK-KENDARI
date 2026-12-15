@@ -19,6 +19,7 @@ import {
 import { Lowongan } from '../../types';
 import {
   sortJobsByNewest,
+  isJobTipe,
   formatDateDisplay,
   applyForJob,
   getSavedJobIds,
@@ -143,7 +144,7 @@ export default function Magang({ lowongan = [], onSelectLowongan }: MagangProps)
 
   // Filter published magang lowongan
   const publishedMagang = sortJobsByNewest(
-    lowongan.filter((l) => l.status === 'published' && l.tipe === 'magang')
+    lowongan.filter((l) => String(l.status || '').toLowerCase() === 'published' && isJobTipe(l.tipe, 'magang'))
   );
 
   const filteredLowongan = publishedMagang.filter((item) => {

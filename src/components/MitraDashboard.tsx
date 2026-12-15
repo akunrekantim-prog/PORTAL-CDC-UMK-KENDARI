@@ -24,7 +24,8 @@ import {
   insertToDB,
   updateInDB,
   deleteInDB,
-  formatDateDisplay
+  formatDateDisplay,
+  isJobTipe
 } from '../data';
 import {
   Building2,
@@ -804,7 +805,7 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
   const handleEditJob = (job: Lowongan) => {
     setEditingJobId(job.id);
     setJudul(job.judul);
-    setTipe(job.tipe);
+    setTipe(isJobTipe(job.tipe, 'kerja') ? 'kerja' : 'magang');
     if (job.kategori) {
       const parts = job.kategori.split(',').map(s => s.trim()).filter(Boolean);
       setSelectedKategori(parts.length > 0 ? parts : ['IT/Komputer & Teknologi Informasi']);
@@ -1573,8 +1574,8 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
                       ) : (
                         <div className="space-y-3">
                           {myJobs.slice(0, 4).map((job) => {
-                            const isMagang = job.tipe === 'magang';
-                            const isActive = job.status === 'published';
+                            const isMagang = isJobTipe(job.tipe, 'magang');
+                            const isActive = String(job.status || '').toLowerCase() === 'published';
                             const applicantCount = myApplicants.filter(a => a.lowonganId === job.id || (a.tujuanMagang && a.tujuanMagang.toLowerCase().includes(job.judul.toLowerCase()))).length;
 
                             return (
@@ -1631,8 +1632,8 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
                     const matchDesc = (j.deskripsi || '').toLowerCase().includes(kw);
                     if (!matchTitle && !matchInstansi && !matchLoc && !matchDesc) return false;
                   }
-                  if (jobTipeFilter !== 'all' && j.tipe !== jobTipeFilter) return false;
-                  if (jobStatusFilter !== 'all' && j.status !== jobStatusFilter) return false;
+                  if (jobTipeFilter !== 'all' && !isJobTipe(j.tipe, jobTipeFilter)) return false;
+                  if (jobStatusFilter !== 'all' && String(j.status || '').toLowerCase() !== jobStatusFilter) return false;
                   return true;
                 });
 
@@ -2111,8 +2112,8 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6" id="mitra-job-list">
                             {displayedMyJobs.map((job) => {
                               const displayTitle = getJobTitle(job.judul, namaInstansi);
-                              const isMagang = job.tipe === 'magang';
-                              const isActive = job.status === 'published';
+                              const isMagang = isJobTipe(job.tipe, 'magang');
+                              const isActive = String(job.status || '').toLowerCase() === 'published';
                               const applicantCount = myApplicants.filter(a => a.lowonganId === job.id || (a.tujuanMagang && a.tujuanMagang.toLowerCase().includes(job.judul.toLowerCase()))).length;
 
                               return (

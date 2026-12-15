@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Lowongan, Mahasiswa } from '../types';
-import { getFromDB, applyForJob, getSavedJobIds, toggleSaveJob, formatDateDisplay, isJobDeadlinePassed, sortJobsByNewest } from '../data';
+import { getFromDB, applyForJob, getSavedJobIds, toggleSaveJob, formatDateDisplay, isJobDeadlinePassed, sortJobsByNewest, isJobTipe } from '../data';
 import Header from './Header';
 import { Footer } from './Footer';
 import {
@@ -222,7 +222,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
 
   const getJobShareOpts = (): ShareContentOptions => ({
-    type: job.tipe === 'magang' ? 'magang' : 'lowongan',
+    type: isJobTipe(job.tipe, 'magang') ? 'magang' : 'lowongan',
     title: job.judul,
     url: typeof window !== 'undefined' ? window.location.href : '',
     namaInstansi: job.namaInstansi,
@@ -542,7 +542,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
                       <span className="text-slate-600">Jenis Pekerjaan</span>
                     </div>
                     <span className="font-extrabold text-slate-900 text-right min-w-0">
-                      {job.jenisPekerjaan ? (job.jenisPekerjaan === 'full-time' ? 'Full-Time' : 'Part-Time') : (job.tipe === 'magang' ? 'Magang' : 'Full-Time')}
+                      {job.jenisPekerjaan ? (job.jenisPekerjaan === 'full-time' ? 'Full-Time' : 'Part-Time') : (isJobTipe(job.tipe, 'magang') ? 'Magang' : 'Full-Time')}
                     </span>
                   </div>
 

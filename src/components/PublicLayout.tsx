@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 import { User as UserType, Lowongan, Berita, Pengumuman, KontenKarir, CdcClubConfig, HelpdeskConfig } from '../types';
-import { sortJobsByNewest, formatDateDisplay, isJobDeadlinePassed, getFromDB, trackAndGetVisitorCount, getAdminWaPrestasi, getVisiMisiConfig, getCdcClubConfig, getHelpdeskConfig, getStatistikConfig } from '../data';
+import { sortJobsByNewest, isJobTipe, formatDateDisplay, isJobDeadlinePassed, getFromDB, trackAndGetVisitorCount, getAdminWaPrestasi, getVisiMisiConfig, getCdcClubConfig, getHelpdeskConfig, getStatistikConfig } from '../data';
 import { motion, AnimatePresence } from 'motion/react';
 import Header from './Header';
 import { Footer } from './Footer';
@@ -451,7 +451,7 @@ export default function PublicLayout({
   });
 
   // Job Info (Lowongan Terbaru) khusus lowongan tipe Kerja; tipe Magang tampil di Layanan > Internship
-  const sortedLowongan = [...filteredLowongan.filter(j => j.tipe === 'kerja')].sort((a, b) => {
+  const sortedLowongan = [...filteredLowongan.filter(j => isJobTipe(j.tipe, 'kerja'))].sort((a, b) => {
     if (jobSortOrder === 'oldest') {
       const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
       const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
@@ -755,7 +755,7 @@ export default function PublicLayout({
                                 );
                               })()}
                               <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
-                                {item.tipe === 'magang' ? (
+                                {isJobTipe(item.tipe, 'magang') ? (
                                   <span className="px-2.5 py-0.5 text-[11px] font-extrabold rounded-md shadow-xs bg-emerald-600 text-white uppercase tracking-wider">
                                     INTERNSHIP
                                   </span>
@@ -787,7 +787,7 @@ export default function PublicLayout({
                                 </div>
                               )}
                               <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
-                                {item.tipe === 'magang' ? (
+                                {isJobTipe(item.tipe, 'magang') ? (
                                   <span className="px-2.5 py-0.5 text-[11px] font-extrabold rounded-md shadow-xs bg-emerald-600 text-white uppercase tracking-wider">
                                     INTERNSHIP
                                   </span>
@@ -1864,7 +1864,7 @@ export default function PublicLayout({
                               );
                             })()}
                             <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
-                              {item.tipe === 'magang' ? (
+                              {isJobTipe(item.tipe, 'magang') ? (
                                 <span className="px-2.5 py-0.5 text-[11px] font-extrabold rounded-md shadow-xs bg-emerald-600 text-white uppercase tracking-wider">
                                   INTERNSHIP
                                 </span>
@@ -1896,7 +1896,7 @@ export default function PublicLayout({
                               </div>
                             )}
                             <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
-                              {item.tipe === 'magang' ? (
+                              {isJobTipe(item.tipe, 'magang') ? (
                                 <span className="px-2.5 py-0.5 text-[11px] font-extrabold rounded-md shadow-xs bg-emerald-600 text-white uppercase tracking-wider">
                                   INTERNSHIP
                                 </span>

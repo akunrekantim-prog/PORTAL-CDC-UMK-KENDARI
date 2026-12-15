@@ -79,7 +79,8 @@ import {
   saveJobFair,
   getStatistikConfig,
   saveStatistikConfig,
-  trackAndGetVisitorCount
+  trackAndGetVisitorCount,
+  isJobTipe
 } from '../data';
 import { uploadTeamMemberPhoto, uploadContentImage, uploadDataUrlToStorage } from '../config/supabase';
 import { registerToBackend, deleteFromSupabase } from '../services/dbService';
@@ -1408,7 +1409,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       setEThumbnail(item.thumbnail || '');
       setEPosterImage(item.gambarPoster || item.thumbnail || '');
       setENamaInstansi(item.namaInstansi || (mappedJenis === 'event' ? 'CDC UM Kendari' : ''));
-      setETipe(item.tipe || 'magang');
+      setETipe(isJobTipe(item.tipe, 'kerja') ? 'kerja' : 'magang');
       setELinkLamar(item.linkLamar || '');
       setEKategori(
         item.kategori ||
@@ -4049,7 +4050,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2">
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white">By Admin</span>
-                                <span className="text-[11px] text-slate-400">{l.tipe === 'magang' ? 'Magang' : 'Kerja'}</span>
+                                <span className="text-[11px] text-slate-400">{isJobTipe(l.tipe, 'magang') ? 'Magang' : 'Kerja'}</span>
                               </div>
                               <div className="font-bold text-slate-800 truncate">{l.judul}</div>
                               <div className="text-[11px] text-slate-400">{l.namaInstansi} · {formatTanggal(l.createdAt)}</div>
