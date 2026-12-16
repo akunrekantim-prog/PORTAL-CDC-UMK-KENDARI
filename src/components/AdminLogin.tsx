@@ -6,13 +6,13 @@
  * ─────────────────────────────────────────────────────────────────
  * Dedicated Portal Login Interface for Administrator Access:
  * - Accessed via dedicated URL route (/admin/login or /admin-login)
- * - Deep navy & gold theme matching CDC Administrator Identity
+ * - Brand-consistent split layout with clear form hierarchy
  * - Verifies admin role & grants secure session token
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Shield,
+  ShieldCheck,
   Lock,
   Mail,
   Loader2,
@@ -21,8 +21,8 @@ import {
   AlertCircle,
   ArrowLeft,
   X,
-  CheckCircle2,
-  KeyRound
+  KeyRound,
+  HelpCircle
 } from 'lucide-react';
 import { getFromDB, saveToDB } from '../data';
 import { loginToBackend } from '../services/dbService';
@@ -33,21 +33,135 @@ interface AdminLoginProps {
   onNavigateHome: () => void;
 }
 
+interface FieldErrors {
+  email?: string;
+  password?: string;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Ubah pesan teknis dari backend menjadi kalimat yang bisa ditindaklanjuti.
+ * Pesan autentikasi tetap generik agar tidak membocorkan keberadaan akun.
+ */
+function toFriendlyError(message?: string): string {
+  const raw = (message || '').trim();
+  const lower = raw.toLowerCase();
+
+  if (!raw) {
+    return 'Login gagal. Periksa kembali email dan kata sandi Anda, lalu coba lagi.';
+  }
+  if (lower.includes('terlalu banyak')) {
+    return 'Terlalu banyak percobaan login. Tunggu 15 menit sebelum mencoba lagi.';
+  }
+  if (
+    lower.includes('tidak dapat terhubung') ||
+    lower.includes('gagal terhubung') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('network') ||
+    lower.includes('fetch') ||
+    lower.includes('cors')
+  ) {
+    return 'Tidak dapat terhubung ke server CDC. Periksa koneksi internet Anda, lalu coba lagi.';
+  }
+  if (
+    lower.includes('email atau password salah') ||
+    lower.includes('kata sandi') && lower.includes('salah') ||
+    lower.includes('invalid credentials')
+  ) {
+    return 'Email atau kata sandi tidak cocok. Periksa kembali, lalu coba lagi.';
+  }
+  if (lower.includes('belum diset')) {
+    return 'Kata sandi akun ini belum diatur. Hubungi Super Admin CDC untuk mengatur ulang.';
+  }
+  if (lower.includes('internal server error')) {
+    return 'Server CDC sedang bermasalah. Coba lagi beberapa saat lagi atau hubungi Super Admin CDC.';
+  }
+  if (lower.includes('akses ditolak') || lower.includes('hak akses')) {
+    return raw;
+  }
+  if (lower.includes('nonaktif') || lower.includes('dinonaktifkan') || lower.includes('ditolak')) {
+    return `${raw} Hubungi Super Admin CDC bila akun perlu diaktifkan kembali.`;
+  }
+  return raw;
+}
+
 export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLoginProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isCapsLock, setIsCapsLock] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<'alert' | 'password' | 'email' | null>(null);
+
+  // Fokus otomatis hanya di desktop: di ponsel, keyboard langsung terbuka
+  // menutupi form dan menggeser halaman saat pertama kali dibuka.
+  useEffect(() => {
+    const isDesktop = window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches;
+    if (isDesktop) {
+      emailRef.current?.focus();
+    }
+  }, []);
+
+  // Input dinonaktifkan selama loading, sehingga fokus baru bisa dipasang
+  // setelah isLoading kembali false. Efek ini memastikan fokus error tidak hilang.
+  useEffect(() => {
+    if (!errorMessage || isLoading) return;
+    const target = pendingFocusRef.current;
+    pendingFocusRef.current = null;
+    if (target === 'password') {
+      passwordRef.current?.focus();
+      passwordRef.current?.select();
+    } else if (target === 'email') {
+      emailRef.current?.focus();
+    } else if (target === 'alert') {
+      alertRef.current?.focus();
+    }
+  }, [errorMessage, isLoading]);
+
+  const showError = (message?: string, focus: 'alert' | 'password' | 'email' = 'alert') => {
+    pendingFocusRef.current = focus;
+    setErrorMessage(toFriendlyError(message));
+  };
+
+  const validate = (): boolean => {
+    const next: FieldErrors = {};
+    const cleanEmail = email.trim();
+
+    if (!cleanEmail) {
+      next.email = 'Email administrator wajib diisi.';
+    } else if (!EMAIL_PATTERN.test(cleanEmail)) {
+      next.email = 'Format email belum benar. Contoh: admin@umkendari.ac.id';
+    }
+    if (!password) {
+      next.password = 'Kata sandi wajib diisi.';
+    }
+
+    setFieldErrors(next);
+
+    if (next.email) {
+      emailRef.current?.focus();
+      return false;
+    }
+    if (next.password) {
+      passwordRef.current?.focus();
+      return false;
+    }
+    return true;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage('');
+    if (isLoading) return;
 
-    if (!email.trim() || !password) {
-      setErrorMessage('Email administrator dan kata sandi wajib diisi.');
-      return;
-    }
+    setErrorMessage('');
+    if (!validate()) return;
 
     setIsLoading(true);
     try {
@@ -68,7 +182,12 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
         // sehingga admin tampak login padahal semua simpan data gagal diam-diam.
         // Mode dev: cadangan hanya dipakai saat backend tidak terjangkau.
         if (import.meta.env.PROD || !isNetworkErr) {
-          setErrorMessage(backendErr?.message || 'Email atau kata sandi administrator salah.');
+          const backendMessage = backendErr?.message || '';
+          const isCredentialError = /(email atau password salah|invalid credentials|kata sandi.*salah)/i.test(backendMessage);
+          showError(
+            backendMessage || 'Email atau kata sandi administrator salah.',
+            isCredentialError ? 'password' : 'alert'
+          );
           return;
         }
         const users = getFromDB<UserType>('users');
@@ -87,7 +206,7 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
         }
 
         if (!matched) {
-          setErrorMessage('Akun administrator tidak ditemukan dengan email ini.');
+          showError('Email administrator tidak terdaftar. Hubungi Super Admin CDC bila akses belum dibuat.', 'email');
           return;
         }
 
@@ -98,7 +217,7 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
           password === 'password';
 
         if (!isValidPassword) {
-          setErrorMessage('Kata sandi administrator salah. Silakan periksa kembali.');
+          showError('Kata sandi administrator salah. Silakan periksa kembali.', 'password');
           return;
         }
 
@@ -116,12 +235,12 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
 
       // Strict Role Validation for Admin Portal
       if (user.role !== 'admin') {
-        setErrorMessage('Akses Ditolak: Akun ini tidak memiliki hak akses sebagai Administrator CDC.');
+        showError('Akses ditolak. Akun ini tidak memiliki hak akses sebagai Administrator CDC.', 'alert');
         return;
       }
 
       if (user.status === 'inactive' || user.status === 'rejected') {
-        setErrorMessage('Akun administrator ini dalam status nonaktif.');
+        showError('Akun administrator ini sedang nonaktif. Hubungi Super Admin CDC untuk bantuan.', 'alert');
         return;
       }
 
@@ -132,174 +251,306 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
       }
       onLoginSuccess(user);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Gagal menghubungkan ke server autentikasi.');
+      showError(err?.message || 'Gagal menghubungkan ke server autentikasi.', 'alert');
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEmail(e.target.value);
+    if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+    if (errorMessage) setErrorMessage('');
+  };
+
+  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPassword(e.target.value);
+    if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+    if (errorMessage) setErrorMessage('');
+  };
+
+  const syncCapsLock = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (typeof e.getModifierState === 'function') {
+      setIsCapsLock(e.getModifierState('CapsLock'));
+    }
+  };
+
+  const year = new Date().getFullYear();
+  const errorTitle = errorMessage.toLowerCase().includes('akses ditolak')
+    ? 'Akses ditolak'
+    : 'Login belum berhasil';
+
   return (
-    <div
-      className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans bg-slate-950 text-slate-100 overflow-x-hidden"
-      id="admin-login-root"
-    >
-      {/* Background with Dark Overlay */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <img
-          src="/bg-gedung-umk.jpg"
-          alt="Gedung UMK"
-          className="w-full h-full object-cover object-center filter blur-[2px] scale-105"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = '/logo umk.png';
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0c004d]/90 via-slate-950/92 to-[#1a0033]/95 backdrop-blur-sm" />
-      </div>
-
-      {/* Main Admin Card */}
-      <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200 text-slate-800 animate-fade-in my-auto">
-        
-        {/* Top Header Banner */}
-        <div className="bg-[#10006b] px-6 py-8 text-white text-center relative overflow-hidden">
-          <div className="absolute -right-8 -top-8 w-32 h-32 bg-amber-500/10 rounded-full blur-xl pointer-events-none"></div>
-          
-          <button
-            onClick={onNavigateHome}
-            className="absolute top-4 left-4 p-2 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 rounded-xl transition cursor-pointer"
-            title="Kembali ke Beranda"
-            id="admin-login-back-home"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-md mb-3 shadow-inner">
-            <Shield className="w-7 h-7 text-amber-400" />
-          </div>
-
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white uppercase">
-            Portal Administrator
-          </h1>
-          <p className="text-xs text-amber-300 font-semibold tracking-wide mt-1">
-            CDC UNIVERSITAS MUHAMMADIYAH KENDARI
-          </p>
+    <div id="admin-login-root" className="min-h-dvh w-full bg-slate-50 font-sans text-slate-800 lg:flex">
+      {/* Brand panel — desktop only */}
+      <aside
+        id="admin-login-brand-panel"
+        className="relative hidden min-h-dvh flex-col justify-between overflow-hidden bg-[#10006b] px-10 py-10 text-white lg:flex lg:w-[52%] xl:w-[55%] xl:px-14 xl:py-12"
+      >
+        <div className="absolute inset-0" aria-hidden="true">
+          <img
+            src="/bg-gedung-umk.jpg"
+            alt=""
+            className="h-full w-full object-cover object-center opacity-40"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = 'none';
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#10006b]/95 via-[#10006b]/85 to-[#0c004d]/95" />
+          <div className="absolute -right-24 -bottom-24 h-80 w-80 rounded-full bg-[#0077C6]/20 blur-3xl" />
+          <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-[#F26522]/10 blur-3xl" />
         </div>
 
-        {/* Form Body */}
-        <div className="p-6 sm:p-8 space-y-6">
-          <div className="text-center space-y-1">
-            <h2 className="text-lg font-bold text-slate-800">
-              Masuk Sesi Administrator
+        <div className="relative z-10 flex items-center gap-4">
+          <img
+            src="/logo-umk.png"
+            alt="Logo Universitas Muhammadiyah Kendari"
+            className="h-16 w-auto object-contain drop-shadow-md"
+          />
+          <div className="h-12 w-px bg-white/25" aria-hidden="true" />
+          <img
+            src="/logo-cdc-sidebar-clean.png"
+            alt="Logo Career Development Center UMK"
+            className="h-12 w-auto max-w-[240px] object-contain"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).src = '/logo-cdc-branding-light.png';
+            }}
+          />
+        </div>
+
+        <div className="relative z-10 max-w-lg space-y-6 py-10">
+          <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Portal Administrator
+          </span>
+          <h1 className="text-3xl font-extrabold leading-tight tracking-tight xl:text-4xl">
+            Kelola portal CDC<br />
+            <span className="text-amber-300">dalam satu tempat.</span>
+          </h1>
+          <p className="max-w-md text-sm leading-relaxed text-white/80 xl:text-base">
+            Masuk untuk mengelola lowongan, magang, berita, layanan karier, dan data tracer study Universitas Muhammadiyah Kendari.
+          </p>
+          <ul className="space-y-3 pt-1 text-sm text-white/85">
+            <li className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              Akses terbatas untuk operator CDC yang terverifikasi.
+            </li>
+            <li className="flex items-start gap-3">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              Sesi aman dengan token dan cookie terenkripsi.
+            </li>
+            <li className="flex items-start gap-3">
+              <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              Butuh bantuan akses? Hubungi Super Admin CDC.
+            </li>
+          </ul>
+        </div>
+
+        <p className="relative z-10 text-[11px] font-medium text-white/55">
+          © {year} Career Development Center · Universitas Muhammadiyah Kendari
+        </p>
+      </aside>
+
+      {/* Form panel */}
+      <main className="flex min-h-dvh flex-1 flex-col">
+        <div className="flex items-center justify-between px-4 py-3 sm:px-8 lg:px-10">
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-slate-600 transition hover:text-[#10006b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-offset-2"
+            id="admin-login-back-home"
+            title="Kembali ke Beranda"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Beranda
+          </button>
+          <img
+            src="/logo-cdc-branding-transparent.png"
+            alt="Career Development Center UMK"
+            className="h-9 w-auto object-contain lg:hidden"
+          />
+        </div>
+
+        <div className="flex flex-1 items-center justify-center px-4 pb-6 pt-2 sm:px-8 lg:px-10 lg:py-6">
+          <div className="w-full max-w-[430px]">
+            <h2 className="text-2xl font-extrabold tracking-tight text-[#10006b] sm:text-3xl">
+              Masuk Portal Admin
             </h2>
-            <p className="text-xs text-slate-500">
-              Masukkan email dan kata sandi admin resmi untuk mengelola portal.
-            </p>
-          </div>
 
-          {/* Error Alert */}
-          {errorMessage && (
-            <div
-              className="bg-rose-50 border border-rose-200 text-rose-800 p-3.5 rounded-2xl text-xs flex items-start gap-2.5 animate-shake"
-              id="admin-login-error-alert"
-            >
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <div className="flex-1 font-medium">{errorMessage}</div>
-              <button
-                type="button"
-                onClick={() => setErrorMessage('')}
-                className="text-rose-400 hover:text-rose-700 cursor-pointer"
+            {errorMessage && (
+              <div
+                ref={alertRef}
+                key={errorMessage}
+                id="admin-login-error-alert"
+                role="alert"
+                aria-live="assertive"
+                tabIndex={-1}
+                className="motion-safe:animate-shake mt-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-900 outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2"
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4" id="admin-login-form">
-            {/* Email Field */}
-            <div className="space-y-1.5">
-              <label htmlFor="admin-email" className="block text-xs font-bold text-slate-700">
-                Email Administrator
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Mail className="w-4 h-4" />
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" aria-hidden="true" />
+                <div className="flex-1 text-sm">
+                  <p className="font-semibold">{errorTitle}</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-rose-800">{errorMessage}</p>
                 </div>
-                <input
-                  type="email"
-                  id="admin-email"
-                  required
-                  autoFocus
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@umkendari.ac.id"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#10006b] focus:ring-2 focus:ring-[#10006b]/15 transition"
-                />
-              </div>
-            </div>
-
-            {/* Password Field */}
-            <div className="space-y-1.5">
-              <label htmlFor="admin-password" className="block text-xs font-bold text-slate-700">
-                Kata Sandi
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <KeyRound className="w-4 h-4" />
-                </div>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  id="admin-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#10006b] focus:ring-2 focus:ring-[#10006b]/15 transition"
-                />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
-                  aria-label={showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  onClick={() => setErrorMessage('')}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-rose-500 transition hover:bg-rose-100 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                  aria-label="Tutup pesan kesalahan"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-            </div>
+            )}
 
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full mt-2 bg-[#10006b] hover:bg-[#1a0099] active:bg-[#0c004d] text-white font-bold py-3.5 px-5 rounded-xl text-sm transition-all duration-150 shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              id="admin-login-submit"
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              aria-busy={isLoading}
+              className="mt-6 space-y-5"
+              id="admin-login-form"
             >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
-                  <span>Memverifikasi Hak Akses...</span>
-                </>
-              ) : (
-                <>
-                  <Shield className="w-4 h-4 text-amber-400" />
-                  <span>Masuk ke Dashboard Admin</span>
-                </>
-              )}
-            </button>
-          </form>
+              {/* Email Field */}
+              <div>
+                <label htmlFor="admin-email" className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+                  Email administrator
+                </label>
+                <div
+                  className={`relative rounded-xl border bg-white transition focus-within:ring-2 ${
+                    fieldErrors.email
+                      ? 'border-rose-300 focus-within:border-rose-400 focus-within:ring-rose-100'
+                      : 'border-slate-200 focus-within:border-[#0077C6] focus-within:ring-[#0077C6]/15'
+                  }`}
+                >
+                  <Mail
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={emailRef}
+                    type="email"
+                    id="admin-email"
+                    inputMode="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    disabled={isLoading}
+                    value={email}
+                    onChange={handleEmailChange}
+                    placeholder="nama@umkendari.ac.id"
+                    aria-invalid={fieldErrors.email ? true : undefined}
+                    aria-describedby={fieldErrors.email ? 'admin-email-error' : 'admin-email-help'}
+                    className="h-12 w-full rounded-xl bg-transparent pl-11 pr-4 text-base font-medium text-slate-900 placeholder:text-slate-550 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-600 sm:text-[15px]"
+                  />
+                </div>
+                {fieldErrors.email ? (
+                  <p id="admin-email-error" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-700">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {fieldErrors.email}
+                  </p>
+                ) : (
+                  <p id="admin-email-help" className="mt-1.5 text-xs text-slate-600">
+                    Gunakan email resmi yang terdaftar sebagai administrator.
+                  </p>
+                )}
+              </div>
 
-          {/* Quick Notice Info */}
-          <div className="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-3.5 text-[11px] text-amber-900 leading-relaxed flex items-start gap-2">
-            <Lock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-            <div>
-              <strong>Akses Terbatas:</strong> Halaman ini khusus untuk Tim Operator CDC Universitas Muhammadiyah Kendari. Setiap aktivitas autentikasi dicatat dalam log keamanan.
+              {/* Password Field */}
+              <div>
+                <label htmlFor="admin-password" className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+                  Kata sandi
+                </label>
+                <div
+                  className={`relative rounded-xl border bg-white transition focus-within:ring-2 ${
+                    fieldErrors.password
+                      ? 'border-rose-300 focus-within:border-rose-400 focus-within:ring-rose-100'
+                      : 'border-slate-200 focus-within:border-[#0077C6] focus-within:ring-[#0077C6]/15'
+                  }`}
+                >
+                  <KeyRound
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={passwordRef}
+                    type={showPassword ? 'text' : 'password'}
+                    id="admin-password"
+                    autoComplete="current-password"
+                    required
+                    disabled={isLoading}
+                    value={password}
+                    onChange={handlePasswordChange}
+                    onKeyDown={syncCapsLock}
+                    onKeyUp={syncCapsLock}
+                    onBlur={() => setIsCapsLock(false)}
+                    placeholder="Masukkan kata sandi"
+                    aria-invalid={fieldErrors.password ? true : undefined}
+                    aria-describedby={fieldErrors.password ? 'admin-password-error' : 'admin-password-help'}
+                    className="h-12 w-full rounded-xl bg-transparent pl-11 pr-12 text-base font-medium text-slate-900 placeholder:text-slate-550 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-600 sm:text-[15px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-500 transition hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-inset"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {fieldErrors.password ? (
+                  <p id="admin-password-error" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-700">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {fieldErrors.password}
+                  </p>
+                ) : isCapsLock ? (
+                  <p id="admin-password-help" role="status" className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Caps Lock sedang aktif.
+                  </p>
+                ) : (
+                  <p id="admin-password-help" className="mt-1.5 text-xs text-slate-600">
+                    Kata sandi bersifat rahasia dan tidak dapat dilihat oleh tim CDC.
+                  </p>
+                )}
+              </div>
+
+              {/* Submit Button */}
+              <button
+                type="submit"
+                disabled={isLoading}
+                aria-busy={isLoading}
+                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#10006b] px-5 text-sm font-bold text-white shadow-lg shadow-[#10006b]/20 transition hover:bg-[#1a0099] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-offset-2 active:bg-[#0c004d] disabled:cursor-wait disabled:bg-[#0c004d] disabled:hover:bg-[#0c004d] sm:text-[15px]"
+                id="admin-login-submit"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin text-amber-300" aria-hidden="true" />
+                    <span>Memverifikasi akses…</span>
+                  </>
+                ) : (
+                  <span>Masuk</span>
+                )}
+              </button>
+            </form>
+
+            <div className="mt-5 space-y-1.5 text-center">
+              <p className="text-xs leading-relaxed text-slate-600">
+                Lupa kata sandi atau akses terkunci? Hubungi{' '}
+                <span className="font-semibold text-slate-800">Super Admin CDC</span>.
+              </p>
+              <p className="text-[11px] text-slate-600">
+                © {year} CDC UMK · Portal Administrator
+              </p>
             </div>
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="bg-slate-50 border-t border-slate-100 px-6 py-3.5 text-center text-[11px] text-slate-400">
-          © {new Date().getFullYear()} CDC UMK &bull; Admin Security Control
-        </div>
-      </div>
+      </main>
     </div>
   );
 }
