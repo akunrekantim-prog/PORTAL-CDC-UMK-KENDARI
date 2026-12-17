@@ -319,10 +319,6 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
         </div>
 
         <div className="relative z-10 max-w-lg space-y-6 py-10">
-          <span className="inline-flex items-center gap-2 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Portal Administrator
-          </span>
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight xl:text-4xl">
             Kelola portal CDC<br />
             <span className="text-amber-300">dalam satu tempat.</span>
