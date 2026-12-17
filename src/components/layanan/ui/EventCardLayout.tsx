@@ -7,7 +7,7 @@ import { EventLayananItem, KontenKarir } from '../../../types';
 import EventDetailView from '../EventDetailView';
 import { useLayanan } from '../LayananContainer';
 import Pagination from './Pagination';
-import { stripHtmlTags } from '../../../markdown';
+import { stripHtmlTags, stripInternalEventMeta } from '../../../markdown';
 import { slugify } from '../../../utils/shareUtils';
 
 // --- Type ---
@@ -65,7 +65,7 @@ const mapKontenToEvent = (k: KontenKarir): EventLayananItem => ({
   fee: k.gaji || 'Gratis',
   image: k.thumbnail || 'https://images.unsplash.com/photo-1552664730-d307ca884978?q=80&w=800&auto=format&fit=crop',
   posterImage: k.gambarPoster || k.thumbnail,
-  description: k.body || '',
+  description: stripInternalEventMeta(k.body || ''),
   speaker: k.pembicara,
   quota: k.kuotaEvent || k.kuota,
   registrationLink: (k.ctaEnabled !== false && (k.linkDaftar || k.linkLamar || k.linkCta)) ? (k.linkDaftar || k.linkLamar || k.linkCta) : undefined,
@@ -259,7 +259,7 @@ export default function EventCardLayout({
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy] = useState<'terbaru' | 'terlama' | 'az' | 'za'>('terbaru');
 
-  // Gabungkan seed dummy + hasil input admin yang sudah published
+  // Gabungkan data event dari server + hasil input admin yang sudah published
   const allEvents = useMemo(() => {
     const sourceKonten = (kontenEvents && kontenEvents.length > 0)
       ? kontenEvents

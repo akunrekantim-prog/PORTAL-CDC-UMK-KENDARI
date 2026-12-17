@@ -7,8 +7,8 @@
  * Menjembatani database Supabase (cloud) ke PostgreSQL server kampus:
  * 1. Saat server kampus menyala (boot), cek apakah tabel users/berita masih kosong.
  * 2. Jika kosong (atau belum ada Admin), tarik data otomatis dari REST API Supabase (HTTPS port 443).
- * 3. Jika koneksi outbound ke Supabase terblokir firewall kampus, otomatis gunakan snapshot data
- *    lokal (scripts/supabase_snapshot.json) sebagai fallback 100% aman.
+ * 3. Jika koneksi outbound ke Supabase terblokir firewall kampus, gunakan snapshot data
+ *    asli (scripts/supabase_snapshot.json) sebagai fallback agar konten admin tetap tampil.
  * 4. Akun yang dibuat dari sync memakai password dari env DEFAULT_ADMIN_PASSWORD / DEFAULT_USER_PASSWORD,
  *    atau password ACAK bila env kosong (set ulang via scripts/create_admin.ts).
  *    Password akun yang sudah ada TIDAK PERNAH ditimpa.

@@ -368,7 +368,9 @@ export default function PrestasiDetailView({
               {/* ARTICLE BODY & RICH TEXT FORMATTING */}
               <div className="prose prose-slate max-w-none text-slate-700 text-sm sm:text-base leading-relaxed space-y-6 pt-2">
                 <div className="space-y-4 text-slate-700 leading-relaxed font-normal">
-                  {renderContentMarkdown(prestasi.body || 'Detail rincian capaian prestasi mahasiswa Universitas Muhammadiyah Kendari.')}
+                  {prestasi.body ? renderContentMarkdown(prestasi.body) : (
+                    <p className="text-xs text-slate-400 italic">Belum ada keterangan tambahan untuk prestasi ini.</p>
+                  )}
                 </div>
               </div>
 

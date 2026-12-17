@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import EventCardLayout from './ui/EventCardLayout';
-import { getCampusHiring, getInfografisLayanan, SEED_EVENT_LAYANAN, formatDateDisplay } from '../../data';
+import { getCampusHiring, getInfografisLayanan, formatDateDisplay } from '../../data';
 import { KontenKarir, EventLayananItem, InfografisLayananItem } from '../../types';
 import {
   ZoomIn,
@@ -163,8 +163,6 @@ export default function CampusHiring({ konten = [], initialEventId, setTab }: Ca
       );
     });
 
-    const fromSeed = SEED_EVENT_LAYANAN.filter((e) => e.category !== 'campus-hiring');
-
     const formatCategory = (cat: string) => {
       const c = cat.toLowerCase();
       if (c === 'workshop') return { label: 'Workshop', tab: 'workshop', color: 'bg-rose-50 text-rose-700 border-rose-200' };
@@ -186,19 +184,6 @@ export default function CampusHiring({ konten = [], initialEventId, setTab }: Ca
           date: k.tanggal || k.createdAt?.slice(0, 10) || '',
           image: k.thumbnail || '/poster-cdc-web-umk-1.svg',
           organizer: k.namaInstansi || 'CDC UM Kendari'
-        };
-      }),
-      ...fromSeed.map((s) => {
-        const catInfo = formatCategory(s.category);
-        return {
-          id: s.id,
-          title: s.title,
-          categoryLabel: catInfo.label,
-          badgeColor: catInfo.color,
-          tab: catInfo.tab,
-          date: s.date || '',
-          image: s.image,
-          organizer: s.organizer
         };
       })
     ];

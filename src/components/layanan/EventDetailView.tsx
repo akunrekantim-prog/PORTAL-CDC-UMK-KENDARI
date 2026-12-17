@@ -1,6 +1,6 @@
 import React from 'react';
 import { EventLayananItem } from '../../types';
-import { renderContentMarkdown } from '../../markdown';
+import { renderContentMarkdown, stripInternalEventMeta } from '../../markdown';
 import { formatDateDisplay } from '../../data';
 import ShareableDetailPage from './ui/ShareableDetailPage';
 import { Send, ArrowUpRight } from 'lucide-react';
@@ -37,6 +37,7 @@ export default function EventDetailView({
     return c;
   };
 
+  const description = stripInternalEventMeta(event.description || '');
   const displayCategory = formatCategory(event.category || categoryLabel);
   const displayDate = event.date
     ? (event.time ? `${formatDateDisplay(event.date)}, ${event.time}` : formatDateDisplay(event.date))
@@ -82,12 +83,10 @@ export default function EventDetailView({
             </div>
           )}
 
-          {/* Body Content / Deskripsi Kegiatan (Sama persis seperti menu Berita & Artikel) */}
+          {/* Keterangan kegiatan: paragraf, spasi, daftar, dan format teks mengikuti menu Berita & Artikel */}
           <div className="prose prose-slate max-w-none text-slate-700 text-sm sm:text-base leading-relaxed space-y-4 pt-1 layanan-detail-body">
-            {event.description && event.description.trim() ? (
-              <div className="space-y-4 text-slate-700 leading-relaxed font-normal">
-                {renderContentMarkdown(event.description)}
-              </div>
+            {description ? (
+              renderContentMarkdown(description)
             ) : (
               <p className="text-xs text-slate-400 italic">
                 Belum ada keterangan deskripsi tambahan untuk kegiatan ini.

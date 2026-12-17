@@ -905,7 +905,6 @@ Expected response:
 
 - [DATABASE_SETUP.md](./DATABASE_SETUP.md) - Database schema & migrations
 - [SECURITY_AUDIT_REPORT.md](SECURITY_AUDIT_REPORT.md) - Security audit results
-- [SEED_PASSWORDS_README.md](SEED_PASSWORDS_README.md) - Password management
 - [.env.example](../.env.example) - Environment variables template
 
 ---

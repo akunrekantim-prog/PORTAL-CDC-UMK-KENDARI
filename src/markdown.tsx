@@ -1,6 +1,17 @@
 import React from 'react';
 import DOMPurify from 'isomorphic-dompurify'; // Sanitizes HTML for security
 
+const EVENT_META_COMMENT = /<!--\s*CDC_EVENT_META:[\s\S]*?-->/g;
+const ESCAPED_EVENT_META_COMMENT = /&lt;!--\s*CDC_EVENT_META:[\s\S]*?--&gt;/gi;
+
+/** Hapus metadata internal event yang disisipkan di body agar tidak tampil sebagai teks. */
+export function stripInternalEventMeta(raw = ''): string {
+  return raw
+    .replace(EVENT_META_COMMENT, '')
+    .replace(ESCAPED_EVENT_META_COMMENT, '')
+    .trim();
+}
+
 /**
  * Membersihkan tag HTML & entity sehingga menghasilkan teks polos (plain text)
  * Sangat berguna untuk ringkasan/preview pada Card Layout (Program, Pengumuman, Berita, dll).
@@ -9,7 +20,7 @@ export function stripHtmlTags(raw?: string): string {
   if (!raw) return '';
 
   // Ganti tag penutup paragraf/break dengan spasi agar kata tidak menempel
-  const cleanMarkup = raw
+  const cleanMarkup = stripInternalEventMeta(raw)
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<\/(p|div|li|h[1-6])>/gi, ' ');
 
@@ -88,13 +99,16 @@ function sanitizeHtml(raw: string): string {
  */
 export function renderContentMarkdown(raw?: string): React.ReactNode {
   if (!raw) return null;
+  const content = stripInternalEventMeta(raw);
+  if (!content) return null;
+
   // Jika isi sudah berupa HTML (berita yang diedit via WYSIWYG), sanitize ketat via DOMPurify
-  if (/<[a-z][\s\S]*>/i.test(raw)) {
-    const clean = sanitizeHtml(raw);
+  if (/<[a-z][\s\S]*>/i.test(content)) {
+    const clean = sanitizeHtml(content);
     return <div className="prose-berita" dangerouslySetInnerHTML={{ __html: clean }} />;
   }
   const blocks: React.ReactNode[] = [];
-  const lines = raw.split('\n');
+  const lines = content.split('\n');
   let i = 0;
   let key = 0;
 

@@ -122,8 +122,8 @@ const expYears = Math.max(10, new Date().getFullYear() - START_YEAR_CDC);
 const getStatsList = () => {
   const cfg = getStatistikConfig();
   return [
-    { value: cfg.jumlahAlumni || '20.000+', label: 'Alumni' },
-    { value: cfg.jumlahMitra || '10', label: 'Mitra Perusahaan' },
+    { value: cfg.jumlahAlumni || '—', label: 'Alumni' },
+    { value: cfg.jumlahMitra || '—', label: 'Mitra Perusahaan' },
     { value: trackAndGetVisitorCount(), label: 'Total Pengunjung' },
     { value: `${expYears}+`, label: 'Tahun Pengalaman' },
   ];
@@ -175,19 +175,6 @@ function AnimatedCounterStat({ rawValue }: { rawValue: string }) {
     </span>
   );
 }
-
-/* ─── Popular links ───────────────────────────── */
-const POPULAR_LINKS = [
-  { label: 'UMK Raih Penghargaan Perguruan Tinggi Berdaya Saing Tinggi', kategori: 'Regional', thumbnail: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=300&auto=format&fit=crop' },
-  { label: 'Career Expo 2026 UMK Tawarkan 1.200 Lowongan Mitra', kategori: 'Lokal', thumbnail: 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=300&auto=format&fit=crop' },
-  { label: 'Peluncuran Portal Karir dan CDC Terintegrasi UM Kendari', kategori: 'Berita', thumbnail: 'https://images.unsplash.com/photo-1531545514256-b1400bc00f31?q=80&w=300&auto=format&fit=crop' },
-  { label: 'Pengumuman Penting CDC UMK 2026', kategori: 'Pengumuman', thumbnail: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?q=80&w=300&auto=format&fit=crop' },
-  { label: 'Workshop UI/UX Design & Prototyping Figma 2026', kategori: 'Workshop', thumbnail: 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?q=80&w=300&auto=format&fit=crop' },
-  { label: 'Pelatihan Softskill Public Speaking & Persuasi Karir', kategori: 'Softskill', thumbnail: 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?q=80&w=300&auto=format&fit=crop' },
-  { label: 'Seminar Nasional Strategi Menembus BUMN & Multinasional', kategori: 'Seminar', thumbnail: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?q=80&w=300&auto=format&fit=crop' },
-];
-
-
 
 export default function PublicLayout({
   currentUser,
@@ -846,57 +833,8 @@ export default function PublicLayout({
                       .filter(k => ['program', 'pengumuman', 'workshop', 'softskill', 'seminar'].includes(k.jenis) && k.status === 'published')
                       .sort((a, b) => new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime());
 
-                    // Combine default/demo items with published DB items if any
-                    const itemsToRender = dbPrograms.length > 0 ? dbPrograms : [
-                      {
-                        id: 'evt_ws_001',
-                        jenis: 'workshop' as const,
-                        judul: 'Workshop UI/UX Design & Prototyping Figma 2026',
-                        body: 'Pelatihan praktis pembuatan wireframe, Design System, hingga Interactive Prototype aplikasi berbasis industri bersama praktisi.',
-                        kategori: 'Workshop',
-                        thumbnail: 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?q=80&w=800&auto=format&fit=crop',
-                        layoutType: 'card' as const,
-                        status: 'published' as const,
-                        createdAt: '2026-08-18T09:00:00Z',
-                        createdByName: 'Admin Website'
-                      },
-                      {
-                        id: 'evt_ss_001',
-                        jenis: 'softskill' as const,
-                        judul: 'Pelatihan Softskill Public Speaking & Persuasi Komunikasi Karir',
-                        body: 'Membangun kepercayaan diri saat presentasi, wawancara kerja, dan komunikasi profesional di dunia industri modern.',
-                        kategori: 'Softskill',
-                        thumbnail: 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?q=80&w=800&auto=format&fit=crop',
-                        layoutType: 'card' as const,
-                        status: 'published' as const,
-                        createdAt: '2026-08-19T10:00:00Z',
-                        createdByName: 'Admin Website'
-                      },
-                      {
-                        id: 'evt_sm_001',
-                        jenis: 'seminar' as const,
-                        judul: 'Seminar Nasional Strategi Menembus BUMN & Perusahaan Multinasional',
-                        body: 'Pemaparan komprehensif mengenai alur seleksi Rekrutmen Bersama BUMN, psikotes, dan tips wawancara langsung bersama HR.',
-                        kategori: 'Seminar',
-                        thumbnail: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?q=80&w=800&auto=format&fit=crop',
-                        layoutType: 'card' as const,
-                        status: 'published' as const,
-                        createdAt: '2026-08-20T11:00:00Z',
-                        createdByName: 'Admin Website'
-                      },
-                      {
-                        id: 'demo_prog_1',
-                        jenis: 'program' as const,
-                        judul: 'JOB PREPARATION 2026',
-                        body: 'Persiapkan dirimu menghadapi dunia kerja dengan program intensif bersama praktisi HR terbaik.',
-                        kategori: 'Program Unggulan',
-                        thumbnail: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?q=80&w=800&auto=format&fit=crop',
-                        layoutType: 'card' as const,
-                        status: 'published' as const,
-                        createdAt: '2026-05-10T08:00:00Z',
-                        createdByName: 'Admin Website'
-                      }
-                    ];
+                    // Hanya konten resmi yang dipublikasikan admin yang ditampilkan
+                    const itemsToRender = dbPrograms;
 
                     const getDisplayBadge = (item: KontenKarir) => {
                       if (item.jenis === 'workshop') return 'WORKSHOP';
@@ -918,6 +856,16 @@ export default function PublicLayout({
                         onNavigateToLogin();
                       }
                     };
+
+                    if (itemsToRender.length === 0) {
+                      return (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
+                          <Megaphone className="w-8 h-8 text-slate-300 mx-auto" />
+                          <p className="text-sm font-semibold text-slate-700">Belum ada program atau pengumuman yang dipublikasikan.</p>
+                          <p className="text-xs text-slate-400">Konten akan muncul otomatis setelah admin mempublikasikannya.</p>
+                        </div>
+                      );
+                    }
 
                     return (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -1297,20 +1245,7 @@ export default function PublicLayout({
                     }
                   }
 
-                  const popularDisplayList: PopularDisplayItem[] = uniquePopularItems.length > 0
-                    ? uniquePopularItems.slice(0, 7)
-                    : POPULAR_LINKS.map(link => ({
-                      label: link.label,
-                      thumbnail: link.thumbnail,
-                      kategori: link.kategori,
-                      action: () => {
-                        if (link.kategori === 'Berita') setTab('berita');
-                        else if (link.kategori === 'Workshop') setTab('workshop');
-                        else if (link.kategori === 'Softskill') setTab('softskill');
-                        else if (link.kategori === 'Seminar') setTab('seminar');
-                        else setTab('beranda');
-                      }
-                    }));
+                  const popularDisplayList: PopularDisplayItem[] = uniquePopularItems.slice(0, 7);
 
                   return (
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -1321,6 +1256,11 @@ export default function PublicLayout({
                         </h4>
                       </div>
                       <ul className="divide-y divide-slate-100">
+                        {popularDisplayList.length === 0 && (
+                          <li className="p-4 text-xs text-slate-400 text-center">
+                            Belum ada informasi populer yang dipublikasikan.
+                          </li>
+                        )}
                         {popularDisplayList.map((item, idx) => (
                           <li key={idx}>
                             <button

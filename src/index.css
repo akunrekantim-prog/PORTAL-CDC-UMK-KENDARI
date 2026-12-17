@@ -153,8 +153,75 @@ input::-ms-clear {
   line-height: 1.3;
 }
 
+.prose-berita h3,
+.prose-berita h4,
+.prose-berita h5,
+.prose-berita h6 {
+  font-weight: 700;
+  color: #0F172A;
+  margin: 1rem 0 0.5rem;
+  line-height: 1.4;
+}
+
+.prose-berita h3 { font-size: 1.15rem; }
+.prose-berita h4 { font-size: 1.05rem; }
+.prose-berita h5,
+.prose-berita h6 { font-size: 1rem; }
+
 .prose-berita p {
   margin: 0.65rem 0;
+}
+
+.prose-berita p:first-child,
+.prose-berita ul:first-child,
+.prose-berita ol:first-child {
+  margin-top: 0;
+}
+
+.prose-berita p:last-child,
+.prose-berita ul:last-child,
+.prose-berita ol:last-child {
+  margin-bottom: 0;
+}
+
+/* Editor WYSIWYG admin membungkus paragraf dengan <div>, bukan <p> */
+.prose-berita > div {
+  margin: 0;
+}
+
+.prose-berita div:not(:has(> div)) {
+  margin: 0 0 0.7rem;
+}
+
+.prose-berita > div > div:first-child,
+.prose-berita div:not(:has(> div)):first-child {
+  margin-top: 0;
+}
+
+.prose-berita > div > div:last-child {
+  margin-bottom: 0;
+}
+
+.prose-berita div:has(> br:only-child) {
+  margin: 0.3rem 0;
+}
+
+.prose-berita div:not(:has(> div)):has(> b:only-child) {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin-top: 1.1rem;
+}
+
+.prose-berita li > p {
+  margin: 0.25rem 0;
+}
+
+.prose-berita ul ul,
+.prose-berita ul ol,
+.prose-berita ol ul,
+.prose-berita ol ol {
+  margin: 0.35rem 0 0.35rem 1rem;
 }
 
 /* Penebalan huruf (Bold) - dukung b dan strong */
@@ -292,6 +359,28 @@ input::-ms-clear {
   .layanan-detail-body a {
     word-break: break-all !important;
     overflow-wrap: anywhere !important;
+  }
+
+  .layanan-detail-body .prose-berita,
+  .layanan-detail-body p,
+  .layanan-detail-body li {
+    font-size: 0.9rem !important;
+    line-height: 1.7 !important;
+  }
+
+  .layanan-detail-body .prose-berita ul,
+  .layanan-detail-body .prose-berita ol,
+  .layanan-detail-body ul,
+  .layanan-detail-body ol {
+    padding-left: 1.1rem !important;
+    margin-left: 0 !important;
+  }
+
+  .layanan-detail-body .prose-berita h1,
+  .layanan-detail-body .prose-berita h2,
+  .layanan-detail-body h1,
+  .layanan-detail-body h2 {
+    font-size: 1.2rem !important;
   }
 }
 

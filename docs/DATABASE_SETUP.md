@@ -706,7 +706,6 @@ JWT_SECRET="<generated-secret>"
 
 - [BACKEND_ARCHITECTURE.md](./BACKEND_ARCHITECTURE.md) - Backend technical details
 - [SECURITY_AUDIT_REPORT.md](SECURITY_AUDIT_REPORT.md) - Security audit results
-- [SEED_PASSWORDS_README.md](SEED_PASSWORDS_README.md) - Password management guide
 - [.env.example](../.env.example) - Environment variables template
 
 ---

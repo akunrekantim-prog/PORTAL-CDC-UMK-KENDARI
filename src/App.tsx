@@ -585,19 +585,7 @@ export default function App() {
 
   const selectedProgram =
     allProgram.find(p => p.id === viewingProgramId || (p.slug && p.slug === viewingProgramId) || slugify(p.judul) === viewingProgramId) ||
-    allKonten.find(p => p.id === viewingProgramId || (p.slug && p.slug === viewingProgramId) || slugify(p.judul) === viewingProgramId) ||
-    (viewingProgramId ? {
-      id: viewingProgramId,
-      jenis: 'program' as const,
-      judul: 'JOB PREPARATION 2026',
-      body: 'Persiapkan dirimu menghadapi dunia kerja dengan program intensif bersama praktisi HR terbaik.',
-      kategori: 'Program Unggulan',
-      thumbnail: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?q=80&w=800&auto=format&fit=crop',
-      layoutType: 'card' as const,
-      status: 'published' as const,
-      createdAt: '2026-05-10T08:00:00Z',
-      createdByName: 'Admin Website'
-    } : undefined);
+    allKonten.find(p => p.id === viewingProgramId || (p.slug && p.slug === viewingProgramId) || slugify(p.judul) === viewingProgramId);
 
   // Dynamic Browser Tab Title & Header Synchronization
   useEffect(() => {

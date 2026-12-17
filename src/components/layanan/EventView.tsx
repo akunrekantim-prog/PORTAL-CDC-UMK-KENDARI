@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import EventCardLayout from './ui/EventCardLayout';
-import { getCampusHiring, getInfografisLayanan, SEED_EVENT_LAYANAN, formatDateDisplay, getFromDB } from '../../data';
+import { getCampusHiring, getInfografisLayanan, formatDateDisplay, getFromDB } from '../../data';
 import { KontenKarir, EventLayananItem, InfografisLayananItem } from '../../types';
 import {
   ZoomIn,
@@ -192,7 +192,7 @@ export default function EventView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [zoomPoster, hasSlides, slides.length]);
 
-  // ── GABUNGKAN SEMUA SEED EVENTS (CAMPUS HIRING + DUMMY SEED) ──
+  // ── EVENT DARI DATA LIVE (CAMPUS HIRING) ──
   const allSeedEvents = useMemo(() => {
     const rawCampusHiring = getCampusHiring();
     const chEvents: EventLayananItem[] = rawCampusHiring.map((ch) => ({
@@ -208,7 +208,7 @@ export default function EventView({
       uploadedAt: ch.createdAt
     }));
 
-    return [...chEvents, ...SEED_EVENT_LAYANAN];
+    return chEvents;
   }, []);
 
   // ── DATA AGENDA TERBARU UNTUK WIDGET SIDEBAR ──
