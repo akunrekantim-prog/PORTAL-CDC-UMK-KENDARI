@@ -348,28 +348,53 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
       </aside>
 
       {/* Form panel */}
-      <main className="flex min-h-dvh flex-1 flex-col">
-        <div className="flex items-center justify-between px-4 py-3 sm:px-8 lg:px-10">
+      <main className="flex min-h-dvh flex-1 flex-col bg-white lg:bg-transparent">
+        {/* Mobile minimal header */}
+        <div className="flex flex-col px-5 pt-3 lg:hidden">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-slate-600 transition hover:text-[#10006b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-offset-2"
+              id="admin-login-back-home"
+              title="Kembali ke Beranda"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Beranda
+            </button>
+            <span className="text-[11px] font-medium text-slate-500">CDC UMK</span>
+          </div>
+          <div className="mt-2 flex flex-col items-center">
+            <img
+              src="/logo-umk.png"
+              alt="Logo Universitas Muhammadiyah Kendari"
+              className="h-16 w-auto object-contain"
+            />
+            <img
+              src="/logo-cdc-branding-transparent.png"
+              alt="Logo Career Development Center UMK"
+              className="mt-3 h-8 w-auto max-w-[200px] object-contain"
+            />
+          </div>
+        </div>
+
+        {/* Desktop top bar */}
+        <div className="hidden items-center px-10 py-3 lg:flex">
           <button
             type="button"
             onClick={onNavigateHome}
             className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-slate-600 transition hover:text-[#10006b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-offset-2"
-            id="admin-login-back-home"
+            id="admin-login-back-home-desktop"
             title="Kembali ke Beranda"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Beranda
           </button>
-          <img
-            src="/logo-cdc-branding-transparent.png"
-            alt="Career Development Center UMK"
-            className="h-9 w-auto object-contain lg:hidden"
-          />
         </div>
 
-        <div className="flex flex-1 items-center justify-center px-4 pb-6 pt-2 sm:px-8 lg:px-10 lg:py-6">
-          <div className="w-full max-w-[430px]">
-            <h2 className="text-2xl font-extrabold tracking-tight text-[#10006b] sm:text-3xl">
+        <div className="flex flex-1 flex-col px-5 pb-6 pt-6 lg:items-center lg:justify-center lg:px-10 lg:py-6">
+          <div className="flex w-full max-w-[430px] flex-1 flex-col lg:flex-none">
+            <h2 className="text-center text-lg font-bold tracking-tight text-[#10006b] lg:text-left lg:text-2xl lg:font-extrabold sm:lg:text-3xl">
               Masuk Portal Admin
             </h2>
 
@@ -412,7 +437,7 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
                   Email administrator
                 </label>
                 <div
-                  className={`relative rounded-xl border bg-white transition focus-within:ring-2 ${
+                  className={`relative rounded-lg border bg-white transition focus-within:ring-2 lg:rounded-xl ${
                     fieldErrors.email
                       ? 'border-rose-300 focus-within:border-rose-400 focus-within:ring-rose-100'
                       : 'border-slate-200 focus-within:border-[#0077C6] focus-within:ring-[#0077C6]/15'
@@ -437,7 +462,7 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
                     placeholder="nama@umkendari.ac.id"
                     aria-invalid={fieldErrors.email ? true : undefined}
                     aria-describedby={fieldErrors.email ? 'admin-email-error' : 'admin-email-help'}
-                    className="h-12 w-full rounded-xl bg-transparent pl-11 pr-4 text-base font-medium text-slate-900 placeholder:text-slate-550 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-600 sm:text-[15px]"
+                    className="h-12 w-full rounded-lg bg-transparent pl-11 pr-4 lg:rounded-xl text-base font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-600 sm:text-[15px]"
                   />
                 </div>
                 {fieldErrors.email ? (
@@ -458,7 +483,7 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
                   Kata sandi
                 </label>
                 <div
-                  className={`relative rounded-xl border bg-white transition focus-within:ring-2 ${
+                  className={`relative rounded-lg border bg-white transition focus-within:ring-2 lg:rounded-xl ${
                     fieldErrors.password
                       ? 'border-rose-300 focus-within:border-rose-400 focus-within:ring-rose-100'
                       : 'border-slate-200 focus-within:border-[#0077C6] focus-within:ring-[#0077C6]/15'
@@ -483,14 +508,14 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
                     placeholder="Masukkan kata sandi"
                     aria-invalid={fieldErrors.password ? true : undefined}
                     aria-describedby={fieldErrors.password ? 'admin-password-error' : 'admin-password-help'}
-                    className="h-12 w-full rounded-xl bg-transparent pl-11 pr-12 text-base font-medium text-slate-900 placeholder:text-slate-550 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-600 sm:text-[15px]"
+                    className="h-12 w-full rounded-lg bg-transparent pl-11 pr-12 lg:rounded-xl text-base font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-600 sm:text-[15px]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                     aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-500 transition hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-inset"
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 lg:rounded-r-xl transition hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-inset"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -521,7 +546,7 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
                 type="submit"
                 disabled={isLoading}
                 aria-busy={isLoading}
-                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#10006b] px-5 text-sm font-bold text-white shadow-lg shadow-[#10006b]/20 transition hover:bg-[#1a0099] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-offset-2 active:bg-[#0c004d] disabled:cursor-wait disabled:bg-[#0c004d] disabled:hover:bg-[#0c004d] sm:text-[15px]"
+                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-[#0077C6] px-5 text-sm font-bold text-white transition hover:bg-[#0066ab] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0077C6] focus-visible:ring-offset-2 active:bg-[#005a96] disabled:cursor-wait disabled:bg-[#005a96] disabled:hover:bg-[#005a96] lg:rounded-xl lg:bg-[#10006b] lg:shadow-lg lg:shadow-[#10006b]/20 lg:hover:bg-[#1a0099] lg:active:bg-[#0c004d] lg:disabled:bg-[#0c004d] lg:disabled:hover:bg-[#0c004d] sm:text-[15px]"
                 id="admin-login-submit"
               >
                 {isLoading ? (
@@ -535,7 +560,7 @@ export default function AdminLogin({ onLoginSuccess, onNavigateHome }: AdminLogi
               </button>
             </form>
 
-            <div className="mt-5 space-y-1.5 text-center">
+            <div className="mt-auto space-y-1.5 pt-8 text-center lg:mt-5 lg:pt-0">
               <p className="text-xs leading-relaxed text-slate-600">
                 Lupa kata sandi atau akses terkunci? Hubungi{' '}
                 <span className="font-semibold text-slate-800">Super Admin CDC</span>.
