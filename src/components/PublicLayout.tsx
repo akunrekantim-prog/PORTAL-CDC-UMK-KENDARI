@@ -830,7 +830,7 @@ export default function PublicLayout({
                   </h3>
                   {(() => {
                     const dbPrograms = getFromDB<KontenKarir>('konten_karir')
-                      .filter(k => ['program', 'pengumuman', 'workshop', 'softskill', 'seminar'].includes(k.jenis) && k.status === 'published')
+                      .filter(k => ['program', 'pengumuman', 'workshop', 'softskill', 'seminar', 'event'].includes(k.jenis) && k.status === 'published')
                       .sort((a, b) => new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime());
 
                     // Hanya konten resmi yang dipublikasikan admin yang ditampilkan
@@ -840,6 +840,7 @@ export default function PublicLayout({
                       if (item.jenis === 'workshop') return 'WORKSHOP';
                       if (item.jenis === 'softskill') return 'SOFTSKILL';
                       if (item.jenis === 'seminar') return 'SEMINAR';
+                      if (item.jenis === 'event') return 'EVENT';
                       if (item.jenis === 'program') return 'PROGRAM';
                       if (item.jenis === 'pengumuman') return 'PENGUMUMAN';
                       return (item.kategori || 'PROGRAM').toUpperCase();
@@ -847,7 +848,7 @@ export default function PublicLayout({
 
                     const handleCardItemClick = (item: KontenKarir) => {
                       window.scrollTo(0, 0);
-                      if (item.jenis === 'workshop' || item.jenis === 'softskill' || item.jenis === 'seminar') {
+                      if (item.jenis === 'workshop' || item.jenis === 'softskill' || item.jenis === 'seminar' || item.jenis === 'event') {
                         setSelectedEventId(item.id);
                         setTab(item.jenis);
                       } else if (onSelectProgram) {
