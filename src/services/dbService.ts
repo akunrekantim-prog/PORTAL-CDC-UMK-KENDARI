@@ -184,6 +184,14 @@ function normalizeRecord(entity: string, row: any): any {
     }
     if (!out.kategori && out.periode) out.kategori = out.periode;
   }
+  if (entity === 'laporan_prodi' || entity === 'laporan_prodis') {
+    if (!out.tipe) out.tipe = out.linkUrl && !out.pdfUrl ? 'link' : 'pdf';
+    if (!out.tahun) out.tahun = '2025';
+  }
+  if (entity === 'dokumen_hibah' || entity === 'dokumen_hibahs') {
+    if (!out.tipe) out.tipe = out.linkUrl && !out.pdfUrl ? 'link' : 'pdf';
+    if (!out.tahun) out.tahun = '2025';
+  }
   // Normalisasi KalenderKegiatan: DB simpan tanggalMulai, frontend butuh posterUrl/pdfUrl/displayType
   // Jika frontend menyimpan url gambar/pdf di `warna` (workaround lama), ekstrak kembali
   if (entity === 'kalender_kegiatan' || entity === 'kalender_kegiatans') {
@@ -366,6 +374,10 @@ export async function loginToBackend(email: string, password: string): Promise<B
     if (result && (result.message || result.error)) {
       throw new Error(result.message || result.error);
     }
+    if (!response.ok) {
+      // Proxy dev (mis. Vite /api saat backend lokal mati) sering membalas 500/502 tanpa JSON
+      isStaticFallback = true;
+    }
   }
 
   if (isStaticFallback && API_BASE_URL.startsWith('http')) {
@@ -389,6 +401,9 @@ export async function loginToBackend(email: string, password: string): Promise<B
   );
 
   if (!matchedUser) {
+    if (isStaticFallback || !response) {
+      throw new Error('Tidak dapat terhubung ke server backend lokal.');
+    }
     if (API_BASE_URL.startsWith('http') && !response) {
       throw new Error(`Gagal terhubung ke backend server (${API_BASE_URL}). Pastikan server backend sedang aktif dan domain frontend (${typeof window !== 'undefined' ? window.location.origin : ''}) diizinkan CORS.`);
     }
@@ -726,6 +741,14 @@ export async function syncSurveiLulusanToSupabase(s: any): Promise<any> {
 
 export async function syncDokumenAkreditasiToSupabase(da: any): Promise<any> {
   return sendSyncRequest('dokumen_akreditasi', da);
+}
+
+export async function syncLaporanProdiToSupabase(lp: any): Promise<any> {
+  return sendSyncRequest('laporan_prodi', lp);
+}
+
+export async function syncDokumenHibahToSupabase(dh: any): Promise<any> {
+  return sendSyncRequest('dokumen_hibah', dh);
 }
 
 export async function syncSuratKeputusanToSupabase(sk: any): Promise<any> {

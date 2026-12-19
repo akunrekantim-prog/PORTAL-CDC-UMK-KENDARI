@@ -84,6 +84,8 @@ const NAV_ITEMS: NavItem[] = [
     children: [
       { label: 'Tracer Study', href: 'https://tracerstudy.umkendari.ac.id/' },
       { label: 'Kepuasan Pengguna Lulusan', href: 'https://bit.ly/SurveiKepuasanPenggunaLulusanPspUMKendari' },
+      { label: 'Laporan Tracer Study Tiap Prodi', tab: 'laporan-tracer-prodi' },
+      { label: 'Laporan Survei Pengguna Lulusan Tiap Prodi', tab: 'laporan-survei-prodi' },
       { label: 'Dokumen Akreditasi', tab: 'dokumen-akreditasi' },
     ],
   },
@@ -91,8 +93,23 @@ const NAV_ITEMS: NavItem[] = [
     id: 'simbelmawa',
     label: 'Simbelmawa',
     children: [
-      { label: 'PKM', href: 'https://simbelmawa.kemdiktisaintek.go.id/pkm' },
-      { label: 'PPK ORMAWA', href: 'https://ppkormawa.kemdiktisaintek.go.id/' },
+      {
+        label: 'PKM',
+        href: 'https://simbelmawa.kemdiktisaintek.go.id/pkm',
+        children: [
+          { label: 'Portal PKM Simbelmawa', href: 'https://simbelmawa.kemdiktisaintek.go.id/pkm' },
+          { label: 'Proposal PKM Lolos Didanai', tab: 'proposal-pkm' },
+        ],
+      },
+      {
+        label: 'PPK ORMAWA',
+        href: 'https://ppkormawa.kemdiktisaintek.go.id/',
+        children: [
+          { label: 'Portal PPK Ormawa', href: 'https://ppkormawa.kemdiktisaintek.go.id/' },
+          { label: 'Proposal PPK Ormawa Lolos Didanai', tab: 'proposal-ppk-ormawa' },
+        ],
+      },
+      { label: 'Panduan Hibah Karya Ilmiah', tab: 'panduan-hibah' },
       { label: 'P2MW', href: 'https://p2mw.kemdiktisaintek.go.id/' },
       { label: 'KMI EXPO', href: 'https://simbelmawa.kemdiktisaintek.go.id/' },
       { label: 'PILMAPRES', href: 'https://pilmapres.kemdiktisaintek.go.id/' },
@@ -195,7 +212,15 @@ export default function Header({ currentTab, setTab, onNavigateToLogin, onNaviga
       'Internship': 'nav.magang',
       'Tracer Study': 'nav.tracer',
       'Kepuasan Pengguna Lulusan': 'nav.tracerform',
+      'Laporan Tracer Study Tiap Prodi': 'nav.laporantracerprodi',
+      'Laporan Survei Pengguna Lulusan Tiap Prodi': 'nav.laporansurveiprodi',
+      'Dokumen Akreditasi': 'nav.akreditasi',
       'Simbelmawa': 'nav.simbelmawa',
+      'Portal PKM Simbelmawa': 'nav.portalpkm',
+      'Proposal PKM Lolos Didanai': 'nav.proposalpkm',
+      'Portal PPK Ormawa': 'nav.portalppkormawa',
+      'Proposal PPK Ormawa Lolos Didanai': 'nav.proposalppkormawa',
+      'Panduan Hibah Karya Ilmiah': 'nav.panduanhibah',
       'Prestasi': 'nav.prestasi',
       'Internasional': 'nav.internasional',
       'Nasional': 'nav.nasional',
@@ -474,7 +499,7 @@ export default function Header({ currentTab, setTab, onNavigateToLogin, onNaviga
                       role="menu"
                     >
                       {/* Left Column: Main Dropdown List */}
-                      <div className="min-w-[220px] bg-white py-1 divide-y divide-gray-100 border border-gray-200/80 shadow-xl rounded-b-lg overflow-hidden">
+                      <div className="min-w-[240px] max-w-[320px] bg-white py-1 divide-y divide-gray-100 border border-gray-200/80 shadow-xl rounded-b-lg overflow-hidden">
                         {item.children.map((child) => {
                           const hasSub = !!(child.children && child.children.length > 0);
                           const isSubActive = hasSub && activeSubMenu === child.label;
@@ -538,7 +563,7 @@ export default function Header({ currentTab, setTab, onNavigateToLogin, onNaviga
 
                       {/* Right Column: Attached Side Sub-Menu (e.g. Visi - Misi & Keanggotaan) */}
                       {item.children.some(c => c.children && c.label === activeSubMenu) && (
-                        <div className="min-w-[200px] bg-white py-1 divide-y divide-gray-100 border border-gray-200/80 shadow-xl rounded-r-lg rounded-b-lg overflow-hidden self-start ml-0.5">
+                        <div className="min-w-[220px] max-w-[300px] bg-white py-1 divide-y divide-gray-100 border border-gray-200/80 shadow-xl rounded-r-lg rounded-b-lg overflow-hidden self-start ml-0.5">
                           {item.children
                             .find(c => c.label === activeSubMenu)
                             ?.children?.map((subChild) => (
@@ -673,7 +698,7 @@ export default function Header({ currentTab, setTab, onNavigateToLogin, onNaviga
                                 : 'text-gray-700 hover:bg-[#10006b] hover:text-white',
                             ].join(' ')}
                           >
-                            <span>{child.label}</span>
+                            <span>{getNavText(child.label)}</span>
                             {child.children && (
                               <svg
                                 className="w-3.5 h-3.5 transition-all duration-300 ease-in-out text-gray-400 group-hover:text-white group-hover:-rotate-90 group-hover:translate-x-0.5"
@@ -709,7 +734,7 @@ export default function Header({ currentTab, setTab, onNavigateToLogin, onNaviga
                                   ].join(' ')}
                                 >
                                   <span className="text-[#F26522] font-bold text-[10px]">└</span>
-                                  <span>{subChild.label}</span>
+                                  <span>{getNavText(subChild.label)}</span>
                                 </button>
                               ))}
                             </div>

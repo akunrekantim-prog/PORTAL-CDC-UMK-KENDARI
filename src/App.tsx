@@ -402,6 +402,41 @@ export default function App() {
       setViewingBeritaSlug(null);
       setViewingProgramId(null);
       setViewingLayananDetailId(null);
+    } else if (path === '/tracer/laporan-tracer-prodi' || path === '/laporan-tracer-prodi') {
+      setCurrentView('public');
+      setPublicTab('laporan-tracer-prodi');
+      setViewingLowonganId(null);
+      setViewingBeritaSlug(null);
+      setViewingProgramId(null);
+      setViewingLayananDetailId(null);
+    } else if (path === '/tracer/laporan-survei-prodi' || path === '/laporan-survei-prodi') {
+      setCurrentView('public');
+      setPublicTab('laporan-survei-prodi');
+      setViewingLowonganId(null);
+      setViewingBeritaSlug(null);
+      setViewingProgramId(null);
+      setViewingLayananDetailId(null);
+    } else if (path === '/simbelmawa/panduan-hibah' || path === '/panduan-hibah') {
+      setCurrentView('public');
+      setPublicTab('panduan-hibah');
+      setViewingLowonganId(null);
+      setViewingBeritaSlug(null);
+      setViewingProgramId(null);
+      setViewingLayananDetailId(null);
+    } else if (path === '/simbelmawa/proposal-pkm' || path === '/proposal-pkm') {
+      setCurrentView('public');
+      setPublicTab('proposal-pkm');
+      setViewingLowonganId(null);
+      setViewingBeritaSlug(null);
+      setViewingProgramId(null);
+      setViewingLayananDetailId(null);
+    } else if (path === '/simbelmawa/proposal-ppk-ormawa' || path === '/proposal-ppk-ormawa') {
+      setCurrentView('public');
+      setPublicTab('proposal-ppk-ormawa');
+      setViewingLowonganId(null);
+      setViewingBeritaSlug(null);
+      setViewingProgramId(null);
+      setViewingLayananDetailId(null);
     } else if (path === '/' || path === '/beranda') {
       setCurrentView('public');
       setPublicTab('beranda');
@@ -482,6 +517,36 @@ export default function App() {
       setPublicTab('dokumen-akreditasi');
       reloadDatabase();
       navigate('/tracer/dokumen-akreditasi');
+      return;
+    }
+    if (tab === 'laporan-tracer-prodi') {
+      setPublicTab('laporan-tracer-prodi');
+      reloadDatabase();
+      navigate('/tracer/laporan-tracer-prodi');
+      return;
+    }
+    if (tab === 'laporan-survei-prodi') {
+      setPublicTab('laporan-survei-prodi');
+      reloadDatabase();
+      navigate('/tracer/laporan-survei-prodi');
+      return;
+    }
+    if (tab === 'panduan-hibah') {
+      setPublicTab('panduan-hibah');
+      reloadDatabase();
+      navigate('/simbelmawa/panduan-hibah');
+      return;
+    }
+    if (tab === 'proposal-pkm') {
+      setPublicTab('proposal-pkm');
+      reloadDatabase();
+      navigate('/simbelmawa/proposal-pkm');
+      return;
+    }
+    if (tab === 'proposal-ppk-ormawa') {
+      setPublicTab('proposal-ppk-ormawa');
+      reloadDatabase();
+      navigate('/simbelmawa/proposal-ppk-ormawa');
       return;
     }
     setPublicTab(tab);
@@ -609,6 +674,11 @@ export default function App() {
       else document.title = 'Dashboard Mahasiswa - CDC UM Kendari';
     } else {
       if (publicTab === 'dokumen-akreditasi') document.title = 'Dokumen Akreditasi Program Studi - CDC UM Kendari';
+      else if (publicTab === 'laporan-tracer-prodi') document.title = 'Laporan Tracer Study Tiap Prodi - CDC UM Kendari';
+      else if (publicTab === 'laporan-survei-prodi') document.title = 'Laporan Survei Kepuasan Pengguna Lulusan Tiap Prodi - CDC UM Kendari';
+      else if (publicTab === 'panduan-hibah') document.title = 'Panduan Hibah Karya Ilmiah Mahasiswa - CDC UM Kendari';
+      else if (publicTab === 'proposal-pkm') document.title = 'Proposal PKM Lolos Didanai - CDC UM Kendari';
+      else if (publicTab === 'proposal-ppk-ormawa') document.title = 'Proposal PPK Ormawa Lolos Didanai - CDC UM Kendari';
       else if (publicTab === 'lowongan') document.title = 'Lowongan Kerja - CDC UM Kendari';
       else if (publicTab === 'magang') document.title = 'Program Internship & Magang - CDC UM Kendari';
       else if (publicTab === 'event') document.title = 'Event Pengembangan Karir - CDC UM Kendari';

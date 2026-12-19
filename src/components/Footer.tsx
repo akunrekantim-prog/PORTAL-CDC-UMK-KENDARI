@@ -186,6 +186,12 @@ export const Footer: React.FC<FooterProps> = ({
       items: [
         { label: 'Portal Tracer Study UM Kendari', href: 'https://tracerstudy.umkendari.ac.id/' },
         { label: 'Kepuasan Pengguna Lulusan', href: 'https://bit.ly/SurveiKepuasanPenggunaLulusanPspUMKendari' },
+        { label: 'Laporan Tracer Study Tiap Prodi', tab: 'laporan-tracer-prodi' },
+        { label: 'Laporan Survei Pengguna Lulusan Tiap Prodi', tab: 'laporan-survei-prodi' },
+        { label: 'Dokumen Akreditasi Prodi', tab: 'dokumen-akreditasi' },
+        { label: 'Panduan Hibah Karya Ilmiah Mahasiswa', tab: 'panduan-hibah' },
+        { label: 'Proposal PKM Lolos Didanai', tab: 'proposal-pkm' },
+        { label: 'Proposal PPK Ormawa Lolos Didanai', tab: 'proposal-ppk-ormawa' },
         { label: 'PKM (Program Kreativitas Mahasiswa)', href: 'https://simbelmawa.kemdiktisaintek.go.id/pkm' },
         { label: 'PPK ORMAWA', href: 'https://ppkormawa.kemdiktisaintek.go.id/' },
         { label: 'P2MW (Program Pembinaan Mahasiswa Wirausaha)', href: 'https://p2mw.kemdiktisaintek.go.id/' },

@@ -17,6 +17,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import ChartArea from './ChartArea';
 import Dropdown from './Dropdown';
 import LocationPicker from './ui/LocationPicker';
+import LaporanProdiManager from './admin/LaporanProdiManager';
+import DokumenHibahManager from './admin/DokumenHibahManager';
 import {
   User as UserType,
   Mahasiswa,
@@ -169,12 +171,14 @@ import {
   Zap,
   Sliders,
   ShieldCheck,
-  RefreshCw
+  RefreshCw,
+  BookOpen,
+  ClipboardCheck
 } from 'lucide-react';
 import InfografisLayananManager from './admin/InfografisLayananManager';
 import { slugify } from '../utils/shareUtils';
 
-type AdminTab = 'ringkasan' | 'konten' | 'mitra' | 'mahasiswa-alumni' | 'lamaran-mahasiswa' | 'keanggotaan' | 'visi-misi' | 'sk-cdc' | 'kalender' | 'laporan' | 'mou' | 'galeri' | 'media-sosial' | 'komentar' | 'konseling' | 'hero-slider' | 'campus-hiring' | 'job-fair' | 'statistik-beranda' | 'infografis-layanan' | 'akreditasi';
+type AdminTab = 'ringkasan' | 'konten' | 'mitra' | 'mahasiswa-alumni' | 'lamaran-mahasiswa' | 'keanggotaan' | 'visi-misi' | 'sk-cdc' | 'kalender' | 'laporan' | 'laporan-prodi' | 'hibah-mahasiswa' | 'laporan-tracer-prodi' | 'laporan-survei-prodi' | 'panduan-hibah' | 'proposal-pkm' | 'proposal-ppk-ormawa' | 'mou' | 'galeri' | 'media-sosial' | 'komentar' | 'konseling' | 'hero-slider' | 'campus-hiring' | 'job-fair' | 'statistik-beranda' | 'infografis-layanan' | 'akreditasi';
 
 interface AdminDashboardProps {
   user: UserType;
@@ -902,6 +906,17 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
         { id: 'laporan', label: 'Laporan Kinerja', icon: <FileText className="w-4 h-4" /> },
         { id: 'mou', label: 'MOU Stakeholder', icon: <FileText className="w-4 h-4" /> },
         { id: 'galeri', label: 'Galeri Kegiatan', icon: <Film className="w-4 h-4" /> }
+      ]
+    },
+    {
+      group: 'TRACER & HIBAH',
+      collapsible: true,
+      items: [
+        { id: 'laporan-tracer-prodi', label: 'Laporan Tracer Study Prodi', icon: <TrendingUp className="w-4 h-4" /> },
+        { id: 'laporan-survei-prodi', label: 'Laporan Survei Pengguna Prodi', icon: <ClipboardCheck className="w-4 h-4" /> },
+        { id: 'panduan-hibah', label: 'Panduan Hibah Karya Ilmiah', icon: <BookOpen className="w-4 h-4" /> },
+        { id: 'proposal-pkm', label: 'Proposal PKM Lolos Didanai', icon: <Award className="w-4 h-4" /> },
+        { id: 'proposal-ppk-ormawa', label: 'Proposal PPK Ormawa Lolos', icon: <Users className="w-4 h-4" /> }
       ]
     }
   ];
@@ -7986,6 +8001,34 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
               );
             })()}
 
+            {activeTab === 'laporan-prodi' && (
+              <LaporanProdiManager onNotify={triggerToast} onReloadData={onReloadData} />
+            )}
+
+            {activeTab === 'laporan-tracer-prodi' && (
+              <LaporanProdiManager fixedMode="tracer_study" onNotify={triggerToast} onReloadData={onReloadData} />
+            )}
+
+            {activeTab === 'laporan-survei-prodi' && (
+              <LaporanProdiManager fixedMode="survei_kepuasan" onNotify={triggerToast} onReloadData={onReloadData} />
+            )}
+
+            {activeTab === 'hibah-mahasiswa' && (
+              <DokumenHibahManager onNotify={triggerToast} onReloadData={onReloadData} />
+            )}
+
+            {activeTab === 'panduan-hibah' && (
+              <DokumenHibahManager fixedMode="panduan_hibah" onNotify={triggerToast} onReloadData={onReloadData} />
+            )}
+
+            {activeTab === 'proposal-pkm' && (
+              <DokumenHibahManager fixedMode="proposal_pkm" onNotify={triggerToast} onReloadData={onReloadData} />
+            )}
+
+            {activeTab === 'proposal-ppk-ormawa' && (
+              <DokumenHibahManager fixedMode="proposal_ppk_ormawa" onNotify={triggerToast} onReloadData={onReloadData} />
+            )}
+
             {/* =========================================================
            *  TAB: KELOLA MOU STAKEHOLDER
            * =======================================================*/}
@@ -10893,6 +10936,11 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                   { id: 'sk-cdc', group: 'Dokumen Resmi', label: 'Surat Keputusan (SK) CDC UMK', icon: FileText, action: () => { setActiveTab('sk-cdc'); setIsCmdPaletteOpen(false); } },
                   { id: 'kalender', group: 'Dokumen Resmi', label: 'Kalender Kegiatan CDC UMK', icon: CalendarDays, action: () => { setActiveTab('kalender'); setIsCmdPaletteOpen(false); } },
                   { id: 'laporan', group: 'Dokumen Resmi', label: 'Laporan Kinerja & Tracer Study', icon: TrendingUp, action: () => { setActiveTab('laporan'); setIsCmdPaletteOpen(false); } },
+                  { id: 'laporan-tracer-prodi', group: 'Tracer & Hibah', label: 'Laporan Tracer Study Tiap Prodi', icon: TrendingUp, action: () => { setActiveTab('laporan-tracer-prodi'); setIsCmdPaletteOpen(false); } },
+                  { id: 'laporan-survei-prodi', group: 'Tracer & Hibah', label: 'Laporan Survei Kepuasan Pengguna Tiap Prodi', icon: ClipboardCheck, action: () => { setActiveTab('laporan-survei-prodi'); setIsCmdPaletteOpen(false); } },
+                  { id: 'panduan-hibah', group: 'Tracer & Hibah', label: 'Panduan Hibah Karya Ilmiah Mahasiswa', icon: BookOpen, action: () => { setActiveTab('panduan-hibah'); setIsCmdPaletteOpen(false); } },
+                  { id: 'proposal-pkm', group: 'Tracer & Hibah', label: 'Proposal PKM Lolos Didanai', icon: Award, action: () => { setActiveTab('proposal-pkm'); setIsCmdPaletteOpen(false); } },
+                  { id: 'proposal-ppk-ormawa', group: 'Tracer & Hibah', label: 'Proposal PPK Ormawa Lolos Didanai', icon: Users, action: () => { setActiveTab('proposal-ppk-ormawa'); setIsCmdPaletteOpen(false); } },
                   { id: 'mou', group: 'Kerjasama', label: 'MOU & Kerja Sama Stakeholder', icon: HeartHandshake, action: () => { setActiveTab('mou'); setIsCmdPaletteOpen(false); } },
                   { id: 'komentar', group: 'Interaksi Publik', label: 'Moderasi Komentar & Diskusi Berita', icon: MessageSquare, badge: pendingKomentarCount > 0 ? `${pendingKomentarCount} Baru` : undefined, action: () => { setActiveTab('komentar'); setIsCmdPaletteOpen(false); } },
                   { id: 'media-sosial', group: 'Interaksi Publik', label: 'Pengaturan Link & Widget Media Sosial', icon: Globe, action: () => { setActiveTab('media-sosial'); setIsCmdPaletteOpen(false); } },

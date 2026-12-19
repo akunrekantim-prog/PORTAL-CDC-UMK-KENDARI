@@ -39,7 +39,9 @@ import {
   JobFairCompany,
   StatistikConfig,
   InfografisLayananItem,
-  KategoriInfografis
+  KategoriInfografis,
+  LaporanProdi,
+  DokumenHibah
 } from './types';
 import {
   fetchInitialDatabaseFromSupabase,
@@ -58,6 +60,8 @@ import {
   syncSurveiLulusanToSupabase,
   syncSuratKeputusanToSupabase,
   syncDokumenAkreditasiToSupabase,
+  syncLaporanProdiToSupabase,
+  syncDokumenHibahToSupabase,
   syncKalenderKegiatanToSupabase,
   syncLaporanKinerjaToSupabase,
   syncMouStakeholderToSupabase,
@@ -260,7 +264,24 @@ export const FAKULTAS_LOGO_MAP: Record<string, string> = {
   'Program Pascasarjana (S2)': '/logo-umk.png'
 };
 
+export const FAKULTAS_KODE_MAP: Record<string, string> = {
+  'Fakultas Teknik': 'FT',
+  'Fakultas Pertanian': 'FP',
+  'Fakultas Perikanan dan Ilmu Kelautan': 'FPIK',
+  'Fakultas Ekonomi dan Bisnis Islam': 'FEBI',
+  'Fakultas Keguruan dan Ilmu Pendidikan': 'FKIP',
+  'Fakultas Agama Islam': 'FAI',
+  'Fakultas Hukum': 'FH',
+  'Fakultas Ilmu Sosial dan Ilmu Politik': 'FISIP',
+  'Fakultas Kedokteran dan Ilmu Kesehatan': 'FKIK',
+  'Program Pascasarjana (S2)': 'PPs'
+};
+
 export const SEED_DOKUMEN_AKREDITASI: DokumenAkreditasi[] = [];
+
+export const SEED_LAPORAN_PRODI: LaporanProdi[] = [];
+
+export const SEED_DOKUMEN_HIBAH: DokumenHibah[] = [];
 
 export const SEED_SURAT_KEPUTUSAN: SuratKeputusan[] = [];
 
@@ -290,6 +311,8 @@ export type DBKey =
   | 'konten_karir'
   | 'surat_keputusan'
   | 'dokumen_akreditasi'
+  | 'laporan_prodi'
+  | 'dokumen_hibah'
   | 'kalender_kegiatan'
   | 'laporan_kinerja'
   | 'mou_stakeholder'
@@ -353,6 +376,8 @@ const DEFAULT_SEEDS = {
   konten_karir: [...SEED_KONTEN_KARIR, ...SEED_KONTEN_KARIR_PRESENTASI],
   surat_keputusan: SEED_SURAT_KEPUTUSAN,
   dokumen_akreditasi: SEED_DOKUMEN_AKREDITASI,
+  laporan_prodi: SEED_LAPORAN_PRODI,
+  dokumen_hibah: SEED_DOKUMEN_HIBAH,
   kalender_kegiatan: SEED_KALENDER_KEGIATAN,
   laporan_kinerja: SEED_LAPORAN_KINERJA,
   mou_stakeholder: SEED_MOU_STAKEHOLDER,
@@ -534,6 +559,9 @@ export async function initializeDB(): Promise<void> {
   } finally {
     _dbInitialized = true;
     cleanupGoogleUsersEducation();
+    if (typeof window !== 'undefined') {
+      try { window.dispatchEvent(new CustomEvent('cdc_data_updated')); } catch { /* abaikan */ }
+    }
   }
 }
 
@@ -601,6 +629,10 @@ export async function refreshLiveDatabase(): Promise<boolean> {
         } catch { /* abaikan */ }
       }
     } catch { /* abaikan */ }
+
+    if (typeof window !== 'undefined' && liveData) {
+      try { window.dispatchEvent(new CustomEvent('cdc_data_updated')); } catch { /* abaikan */ }
+    }
 
     return !!liveData;
   } catch {
@@ -747,6 +779,14 @@ export function saveToDB<T>(key: DBKey, data: T[]) {
       } else if (key === 'dokumen_akreditasi' && Array.isArray(data)) {
         for (const item of data as any[]) {
           await syncDokumenAkreditasiToSupabase(item);
+        }
+      } else if (key === 'laporan_prodi' && Array.isArray(data)) {
+        for (const item of data as any[]) {
+          await syncLaporanProdiToSupabase(item);
+        }
+      } else if (key === 'dokumen_hibah' && Array.isArray(data)) {
+        for (const item of data as any[]) {
+          await syncDokumenHibahToSupabase(item);
         }
       } else if (key === 'surat_keputusan' && Array.isArray(data)) {
         for (const item of data as any[]) {
@@ -2078,6 +2118,22 @@ export function getDokumenAkreditasi(): DokumenAkreditasi[] {
 
 export function saveDokumenAkreditasi(items: DokumenAkreditasi[]): void {
   saveToDB<DokumenAkreditasi>('dokumen_akreditasi', items);
+}
+
+export function getLaporanProdi(): LaporanProdi[] {
+  return getFromDB<LaporanProdi>('laporan_prodi');
+}
+
+export function saveLaporanProdi(items: LaporanProdi[]): void {
+  saveToDB<LaporanProdi>('laporan_prodi', items);
+}
+
+export function getDokumenHibah(): DokumenHibah[] {
+  return getFromDB<DokumenHibah>('dokumen_hibah');
+}
+
+export function saveDokumenHibah(items: DokumenHibah[]): void {
+  saveToDB<DokumenHibah>('dokumen_hibah', items);
 }
 
 export function getSuratKeputusan(): SuratKeputusan[] {

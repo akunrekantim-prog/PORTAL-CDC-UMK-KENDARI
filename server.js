@@ -226,6 +226,78 @@ app.get('/api/me', authenticateToken, apiLimiter, async (req, res) => {
   }
 });
 
+// Helper: pisahkan baris laporan_kinerjas antara Laporan Kinerja biasa, Laporan Prodi (__LP__:), dan Dokumen Hibah (__DH__:)
+function partitionLaporanRows(rows) {
+  const laporan_kinerja = [];
+  const laporan_prodi = [];
+  const dokumen_hibah = [];
+
+  for (const row of rows || []) {
+    const p = String(row.periode || '');
+    if (p.startsWith('__LP__:')) {
+      let meta = {};
+      try {
+        if (typeof row.deskripsi === 'string' && row.deskripsi.startsWith('{')) {
+          meta = JSON.parse(row.deskripsi);
+        }
+      } catch { /* abaikan */ }
+      const tipe = meta.tipe || (row.fileUrl && String(row.fileUrl).startsWith('http') && !String(row.fileUrl).includes('.pdf') ? 'link' : 'pdf');
+      laporan_prodi.push({
+        id: row.id,
+        jenisLaporan: meta.jenisLaporan || p.slice(7) || 'tracer_study',
+        fakultas: meta.fakultas || '',
+        kodeFakultas: meta.kodeFakultas || 'UMK',
+        prodi: meta.prodi || '',
+        jenjang: meta.jenjang || 'S1',
+        tahun: String(meta.tahun || row.tahun || new Date().getFullYear()),
+        judul: row.judul,
+        ringkasan: meta.ringkasan,
+        responRate: meta.responRate,
+        tipe,
+        pdfUrl: tipe === 'pdf' ? (row.fileUrl || undefined) : undefined,
+        linkUrl: tipe === 'link' ? (row.fileUrl || undefined) : undefined,
+        websiteFakultas: meta.websiteFakultas,
+        logoFakultasUrl: meta.logoFakultasUrl,
+        urutan: meta.urutan ?? 0,
+        createdAt: row.createdAt,
+        updatedAt: meta.updatedAt || row.createdAt
+      });
+    } else if (p.startsWith('__DH__:')) {
+      let meta = {};
+      try {
+        if (typeof row.deskripsi === 'string' && row.deskripsi.startsWith('{')) {
+          meta = JSON.parse(row.deskripsi);
+        }
+      } catch { /* abaikan */ }
+      const tipe = meta.tipe || (row.fileUrl && String(row.fileUrl).startsWith('http') && !String(row.fileUrl).includes('.pdf') ? 'link' : 'pdf');
+      dokumen_hibah.push({
+        id: row.id,
+        jenisProgram: meta.jenisProgram || p.slice(7) || 'panduan_hibah',
+        judul: row.judul,
+        skema: meta.skema,
+        tahun: String(meta.tahun || row.tahun || new Date().getFullYear()),
+        ketuaPengusul: meta.ketuaPengusul,
+        ormawa: meta.ormawa,
+        fakultas: meta.fakultas,
+        prodi: meta.prodi,
+        pembimbing: meta.pembimbing,
+        pendanaan: meta.pendanaan,
+        ringkasan: meta.ringkasan,
+        tipe,
+        pdfUrl: tipe === 'pdf' ? (row.fileUrl || undefined) : undefined,
+        linkUrl: tipe === 'link' ? (row.fileUrl || undefined) : undefined,
+        isFeatured: !!meta.isFeatured,
+        createdAt: row.createdAt,
+        updatedAt: meta.updatedAt || row.createdAt
+      });
+    } else {
+      laporan_kinerja.push(row);
+    }
+  }
+
+  return { laporan_kinerja, laporan_prodi, dokumen_hibah };
+}
+
 // GET /api/all-data — agregat live, butuh JWT, password never exposed
 app.get('/api/all-data', authenticateToken, apiLimiter, async (req, res) => {
   try {
@@ -243,7 +315,8 @@ app.get('/api/all-data', authenticateToken, apiLimiter, async (req, res) => {
     const pengumuman = await prisma.pengumuman.findMany({ orderBy: { createdAt: 'desc' } });
     const surat_keputusan = await prisma.suratKeputusan.findMany();
     const kalender_kegiatan = await prisma.kalenderKegiatan.findMany();
-    const laporan_kinerja = await prisma.laporanKinerja.findMany();
+    const allLaporanRows = await prisma.laporanKinerja.findMany({ orderBy: { createdAt: 'desc' } });
+    const { laporan_kinerja, laporan_prodi, dokumen_hibah } = partitionLaporanRows(allLaporanRows);
     const mou_stakeholder = await prisma.mouStakeholder.findMany();
     const galeri_items = await prisma.galeriItem.findMany();
     const hero_slides = await prisma.heroSlide.findMany({ orderBy: { urutan: 'asc' } });
@@ -291,7 +364,10 @@ app.get('/api/all-data', authenticateToken, apiLimiter, async (req, res) => {
       uploaded_documents,
       campus_hirings,
       job_fair_events,
-      konseling_configs
+      konseling_configs,
+      dokumen_akreditasi,
+      laporan_prodi,
+      dokumen_hibah
     });
   } catch (error) {
     console.error('[Express API /all-data Error]:', error);
@@ -321,6 +397,8 @@ app.get('/api/public-data', apiLimiter, async (req, res) => {
       orderBy: { createdAt: 'desc' },
       include: { berita: { select: { id: true, judul: true, slug: true } } }
     });
+    const allLaporanRows = await prisma.laporanKinerja.findMany({ orderBy: { createdAt: 'desc' } });
+    const { laporan_prodi, dokumen_hibah } = partitionLaporanRows(allLaporanRows);
 
     res.json({
       lowongan,
@@ -337,7 +415,9 @@ app.get('/api/public-data', apiLimiter, async (req, res) => {
       campus_hirings,
       job_fair_events,
       konseling_configs,
-      komentar_berita
+      komentar_berita,
+      laporan_prodi,
+      dokumen_hibah
     });
   } catch (error) {
     console.error('[Express API /public-data Error]:', error);
@@ -648,7 +728,9 @@ const TABLE_TO_MODEL = {
   mahasiswa_qualifications: 'mahasiswaQualification',
   job_fair_events: 'jobFairEvent', job_fair_companies: 'jobFairCompany',
   campus_hirings: 'campusHiring', campus_hiring: 'campusHiring',
-  dokumen_akreditasi: 'dokumenAkreditasi', dokumen_akreditasis: 'dokumenAkreditasi'
+  dokumen_akreditasi: 'dokumenAkreditasi', dokumen_akreditasis: 'dokumenAkreditasi',
+  laporan_prodi: 'laporanKinerja', laporan_prodis: 'laporanKinerja',
+  dokumen_hibah: 'laporanKinerja', dokumen_hibahs: 'laporanKinerja'
 };
 
 app.get('/api/:table', authenticateToken, apiLimiter, async (req, res) => {
@@ -1076,6 +1158,14 @@ const FIELD_RULES = {
     }
     return s.slice(0, 4096);
   },
+  pdfurl: (v) => {
+    if (!v || v === '') return null;
+    const s = String(v);
+    if (s.startsWith('data:application/pdf')) {
+      return s.slice(0, 1_500_000);
+    }
+    return s.slice(0, 4096);
+  },
   date: (v) => {
     if (!v) return null;
     const d = new Date(v);
@@ -1186,7 +1276,7 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
   const requesterId = req.user?.id;
 
   // Validasi entity whitelist — 21 entity (10 lama + 11 tambahan 100% Supabase)
-  const allowedEntities = new Set(['users','user','mahasiswa','alumni','mitra','lowongan','pengajuan_magang','tracer_study','tracer_studies','konten_karir','berita','pengumuman','survei_lulusan','survei_lulusans','surat_keputusan','kalender_kegiatan','laporan_kinerja','mou_stakeholder','galeri_items','galeri_item','social_media','social_media_items','komentar_berita','komentar_beritas','uploaded_documents','anggota_tim','anggota_tims','hero_slide','hero_slides','konseling_config','konseling_configs','visi_misi_config','visi_misi_configs','campus_hiring','campus_hirings','job_fair_event','job_fair_events','dokumen_akreditasi','dokumen_akreditasis']);
+  const allowedEntities = new Set(['users','user','mahasiswa','alumni','mitra','lowongan','pengajuan_magang','tracer_study','tracer_studies','konten_karir','berita','pengumuman','survei_lulusan','survei_lulusans','surat_keputusan','kalender_kegiatan','laporan_kinerja','mou_stakeholder','galeri_items','galeri_item','social_media','social_media_items','komentar_berita','komentar_beritas','uploaded_documents','anggota_tim','anggota_tims','hero_slide','hero_slides','konseling_config','konseling_configs','visi_misi_config','visi_misi_configs','campus_hiring','campus_hirings','job_fair_event','job_fair_events','dokumen_akreditasi','dokumen_akreditasis','laporan_prodi','laporan_prodis','dokumen_hibah','dokumen_hibahs']);
   if (!allowedEntities.has(entity)) return res.status(400).json({ error: `Entity '${String(entity).slice(0,50)}' tidak didukung.` });
 
   // Payload size guard (sudah 2mb di parser, tambah check field length)
@@ -1754,6 +1844,78 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
       return res.json({ success: true, result });
     }
 
+    if (entity === 'laporan_prodi' || entity === 'laporan_prodis') {
+      if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
+      const lpId = payload.id || `lp_${Date.now().toString(36)}`;
+      const jenisLaporan = cleanStr(payload.jenisLaporan || 'tracer_study', 50);
+      const tahunNum = Number.parseInt(String(payload.tahun || new Date().getFullYear()), 10) || new Date().getFullYear();
+      const fileUrl = FIELD_RULES.pdfurl(payload.pdfUrl || payload.linkUrl) || null;
+      const meta = {
+        jenisLaporan,
+        fakultas: cleanStr(payload.fakultas, 200),
+        kodeFakultas: cleanStr(payload.kodeFakultas, 30),
+        prodi: cleanStr(payload.prodi, 200),
+        jenjang: cleanStr(payload.jenjang || 'S1', 20),
+        tahun: String(payload.tahun || tahunNum),
+        ringkasan: cleanStr(payload.ringkasan, 4000) || undefined,
+        responRate: cleanStr(payload.responRate, 200) || undefined,
+        tipe: cleanStr(payload.tipe || 'pdf', 20),
+        websiteFakultas: cleanStr(payload.websiteFakultas, 500) || undefined,
+        logoFakultasUrl: FIELD_RULES.photourl(payload.logoFakultasUrl) || undefined,
+        urutan: Number(payload.urutan) || 0,
+        updatedAt: new Date().toISOString()
+      };
+      const data = {
+        judul: cleanStr(payload.judul, 300) || meta.prodi || 'Laporan Prodi',
+        tahun: tahunNum,
+        periode: `__LP__:${jenisLaporan}`,
+        fileUrl,
+        deskripsi: JSON.stringify(meta)
+      };
+      const result = await prisma.laporanKinerja.upsert({
+        where: { id: lpId },
+        update: data,
+        create: { id: lpId, ...data }
+      });
+      return res.json({ success: true, result });
+    }
+
+    if (entity === 'dokumen_hibah' || entity === 'dokumen_hibahs') {
+      if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
+      const dhId = payload.id || `dh_${Date.now().toString(36)}`;
+      const jenisProgram = cleanStr(payload.jenisProgram || 'panduan_hibah', 50);
+      const tahunNum = Number.parseInt(String(payload.tahun || new Date().getFullYear()), 10) || new Date().getFullYear();
+      const fileUrl = FIELD_RULES.pdfurl(payload.pdfUrl || payload.linkUrl) || null;
+      const meta = {
+        jenisProgram,
+        skema: cleanStr(payload.skema, 200) || undefined,
+        tahun: String(payload.tahun || tahunNum),
+        ketuaPengusul: cleanStr(payload.ketuaPengusul, 200) || undefined,
+        ormawa: cleanStr(payload.ormawa, 200) || undefined,
+        fakultas: cleanStr(payload.fakultas, 200) || undefined,
+        prodi: cleanStr(payload.prodi, 200) || undefined,
+        pembimbing: cleanStr(payload.pembimbing, 200) || undefined,
+        pendanaan: cleanStr(payload.pendanaan, 300) || undefined,
+        ringkasan: cleanStr(payload.ringkasan, 4000) || undefined,
+        tipe: cleanStr(payload.tipe || 'pdf', 20),
+        isFeatured: !!payload.isFeatured,
+        updatedAt: new Date().toISOString()
+      };
+      const data = {
+        judul: cleanStr(payload.judul, 300) || 'Dokumen Hibah',
+        tahun: tahunNum,
+        periode: `__DH__:${jenisProgram}`,
+        fileUrl,
+        deskripsi: JSON.stringify(meta)
+      };
+      const result = await prisma.laporanKinerja.upsert({
+        where: { id: dhId },
+        update: data,
+        create: { id: dhId, ...data }
+      });
+      return res.json({ success: true, result });
+    }
+
     if (entity === 'campus_hiring' || entity === 'campus_hirings') {
       if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
       const chId = payload.id || `ch_${Date.now().toString(36)}`;
@@ -1836,7 +1998,7 @@ app.delete('/api/:table/:id', authenticateToken, writeLimiter, async (req, res) 
     if (!/^[\w\-\.]+$/.test(id)) return res.status(400).json({ error: 'ID tidak valid.' });
     const r = req.user?.role;
     const requesterId = req.user?.id;
-    const adminOnlyModels = new Set(['user','mahasiswa','alumni','surveiLulusan','berita','pengumuman','galeriItem','kalenderKegiatan','heroSlide','jobFairEvent','jobFairCompany','campusHiring','mouStakeholder','suratKeputusan','laporanKinerja','anggotaTim','socialMediaItem','konselingConfig','visiMisiConfig','komentarBerita']);
+    const adminOnlyModels = new Set(['user','mahasiswa','alumni','surveiLulusan','berita','pengumuman','galeriItem','kalenderKegiatan','heroSlide','jobFairEvent','jobFairCompany','campusHiring','mouStakeholder','suratKeputusan','laporanKinerja','anggotaTim','socialMediaItem','konselingConfig','visiMisiConfig','komentarBerita','dokumenAkreditasi']);
     const ownerModels = new Set(['mitra','lowongan','kontenKarir','pengajuanMagang','tracerStudy']);
     if (adminOnlyModels.has(model) && r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
     if (ownerModels.has(model) && r !== 'ADMIN') {

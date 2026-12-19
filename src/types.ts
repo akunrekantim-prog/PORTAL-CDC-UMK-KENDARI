@@ -648,4 +648,50 @@ export interface InfografisLayananItem {
   updatedAt?: string;
 }
 
+export type JenisLaporanProdi = 'tracer_study' | 'survei_kepuasan';
+
+export interface LaporanProdi {
+  id: string;
+  jenisLaporan: JenisLaporanProdi;
+  fakultas: string;
+  kodeFakultas: string;
+  prodi: string;
+  jenjang: 'S1' | 'S2' | 'D3' | 'D4' | 'Profesi';
+  tahun: string;
+  judul: string;
+  ringkasan?: string;
+  responRate?: string;
+  tipe: 'pdf' | 'link';
+  pdfUrl?: string;
+  linkUrl?: string;
+  websiteFakultas?: string;
+  logoFakultasUrl?: string;
+  urutan?: number;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type JenisProgramHibah = 'panduan_hibah' | 'proposal_pkm' | 'proposal_ppk_ormawa';
+
+export interface DokumenHibah {
+  id: string;
+  jenisProgram: JenisProgramHibah;
+  judul: string;
+  skema?: string;
+  tahun: string;
+  ketuaPengusul?: string;
+  ormawa?: string;
+  fakultas?: string;
+  prodi?: string;
+  pembimbing?: string;
+  pendanaan?: string;
+  ringkasan?: string;
+  tipe: 'pdf' | 'link';
+  pdfUrl?: string;
+  linkUrl?: string;
+  isFeatured?: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 

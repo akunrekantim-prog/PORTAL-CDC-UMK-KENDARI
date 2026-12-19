@@ -31,6 +31,8 @@ import Magang from './layanan/Magang';
 import EventView from './layanan/EventView';
 import SuratKeputusanView from './layanan/SuratKeputusanView';
 import DokumenAkreditasiView from './layanan/DokumenAkreditasiView';
+import LaporanProdiView from './layanan/LaporanProdiView';
+import DokumenHibahView from './layanan/DokumenHibahView';
 import KalenderKegiatanView from './layanan/KalenderKegiatanView';
 import LaporanKinerjaView from './layanan/LaporanKinerjaView';
 import MouStakeholderView from './layanan/MouStakeholderView';
@@ -2150,6 +2152,25 @@ export default function PublicLayout({
             onNavigateToLogin={onNavigateToLogin}
             onLoginSuccess={onAkreditasiLoginSuccess}
           />
+        )}
+
+        {/* ─── LAPORAN TRACER STUDY & SURVEI KEPUASAN TIAP PRODI ────── */}
+        {currentTab === 'laporan-tracer-prodi' && (
+          <LaporanProdiView mode="tracer_study" setTab={setTab} />
+        )}
+        {currentTab === 'laporan-survei-prodi' && (
+          <LaporanProdiView mode="survei_kepuasan" setTab={setTab} />
+        )}
+
+        {/* ─── SIMBELMAWA: PANDUAN HIBAH & ARSIP PROPOSAL LOLOS ──────── */}
+        {currentTab === 'panduan-hibah' && (
+          <DokumenHibahView mode="panduan_hibah" setTab={setTab} />
+        )}
+        {currentTab === 'proposal-pkm' && (
+          <DokumenHibahView mode="proposal_pkm" setTab={setTab} />
+        )}
+        {currentTab === 'proposal-ppk-ormawa' && (
+          <DokumenHibahView mode="proposal_ppk_ormawa" setTab={setTab} />
         )}
 
         {/* ─── SURAT KEPUTUSAN CDC TAB ────────────────────────────── */}
