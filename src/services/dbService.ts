@@ -115,6 +115,21 @@ function normalizeRecord(entity: string, row: any): any {
         }
       } catch { /* abaikan */ }
     }
+    // Ekstrak metadata prestasi jika tersimpan dalam body
+    if (typeof out.body === 'string' && out.body.includes('<!--CDC_PRESTASI_META:')) {
+      try {
+        const match = out.body.match(/<!--\s*CDC_PRESTASI_META:([\s\S]*?)-->/);
+        if (match && match[1]) {
+          const meta = JSON.parse(match[1]);
+          if (meta.subKategori && !out.subKategori) out.subKategori = meta.subKategori;
+          if (meta.namaMahasiswa && !out.namaMahasiswa) out.namaMahasiswa = meta.namaMahasiswa;
+          if (meta.prodi && !out.prodi) out.prodi = meta.prodi;
+          if (meta.tahun && !out.tahun) out.tahun = meta.tahun;
+          if (meta.peringkat && !out.peringkat) out.peringkat = meta.peringkat;
+          if (meta.terverifikasi !== undefined && out.terverifikasi === undefined) out.terverifikasi = meta.terverifikasi;
+        }
+      } catch { /* abaikan */ }
+    }
     // Fallback: Jika tanggal belum terisi tetapi deadline ada (disimpan dari tanggal di DB)
     if (!out.tanggal && out.deadline) {
       out.tanggal = typeof out.deadline === 'string' ? out.deadline.slice(0, 10) : new Date(out.deadline).toISOString().slice(0, 10);
@@ -679,6 +694,10 @@ export async function syncTracerStudyToSupabase(t: TracerStudy): Promise<any> {
 
 export async function syncKontenKarirToSupabase(k: KontenKarir): Promise<any> {
   const payload: any = { ...k };
+  const cleanBody = (payload.body || '')
+    .replace(/<!--\s*CDC_EVENT_META:[\s\S]*?-->/g, '')
+    .replace(/<!--\s*CDC_PRESTASI_META:[\s\S]*?-->/g, '')
+    .trim();
   if (payload.jenis === 'event' || payload.jenis === 'workshop' || payload.jenis === 'softskill' || payload.jenis === 'seminar') {
     const meta: Record<string, any> = {};
     if (payload.tanggal) meta.tanggal = payload.tanggal;
@@ -694,12 +713,11 @@ export async function syncKontenKarirToSupabase(k: KontenKarir): Promise<any> {
     if (payload.ctaLabel) meta.ctaLabel = payload.ctaLabel;
     if (payload.gambarPoster) meta.gambarPoster = payload.gambarPoster;
 
-    // Bersihkan komentar lama jika ada, lalu sertakan meta baru
-    const baseBody = (payload.body || '').replace(/<!--CDC_EVENT_META:.*?-->/g, '').trim();
+    // Sertakan meta baru di body
     if (Object.keys(meta).length > 0) {
-      payload.body = `${baseBody}\n<!--CDC_EVENT_META:${JSON.stringify(meta)}-->`;
+      payload.body = `${cleanBody}\n<!--CDC_EVENT_META:${JSON.stringify(meta)}-->`;
     } else {
-      payload.body = baseBody;
+      payload.body = cleanBody;
     }
 
     if (!payload.deadline && payload.tanggal) {
@@ -713,6 +731,21 @@ export async function syncKontenKarirToSupabase(k: KontenKarir): Promise<any> {
       if (payload.kuota == null || payload.kuota < 0) {
         payload.kuota = payload.kuotaEvent;
       }
+    }
+  } else if (payload.jenis === 'presentasi') {
+    // Tabel konten_karirs belum punya kolom field prestasi → simpan sebagai metadata di body
+    const meta: Record<string, any> = {};
+    if (payload.subKategori) meta.subKategori = payload.subKategori;
+    if (payload.namaMahasiswa) meta.namaMahasiswa = payload.namaMahasiswa;
+    if (payload.prodi) meta.prodi = payload.prodi;
+    if (payload.tahun) meta.tahun = payload.tahun;
+    if (payload.peringkat) meta.peringkat = payload.peringkat;
+    if (payload.terverifikasi !== undefined) meta.terverifikasi = payload.terverifikasi;
+
+    if (Object.keys(meta).length > 0) {
+      payload.body = `${cleanBody}\n<!--CDC_PRESTASI_META:${JSON.stringify(meta)}-->`;
+    } else {
+      payload.body = cleanBody;
     }
   }
   return sendSyncRequest('konten_karir', payload);

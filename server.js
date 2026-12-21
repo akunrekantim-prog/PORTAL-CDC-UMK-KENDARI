@@ -694,6 +694,90 @@ app.post('/api/logout', (req, res) => {
   res.json({ success: true });
 });
 
+// ── Counter pengunjung website global ─────────────────────────────
+// Sumber utama: tabel visitor_counters (mulai dari 1000). Fallback file di uploads/
+// agar preview lokal / saat migrasi belum dijalankan tetap berfungsi.
+// Didaftarkan SEBELUM route generik /api/:table agar tidak tertangkap sebagai tabel.
+const VISITOR_BASE_COUNT = 1000;
+const VISITOR_COUNTER_ID = 'global';
+const visitorFallbackDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'uploads');
+const visitorFallbackFile = path.join(visitorFallbackDir, '.visitor-count.json');
+let visitorDbWarned = false;
+
+function readFallbackVisitorCount() {
+  try {
+    if (!fs.existsSync(visitorFallbackFile)) return VISITOR_BASE_COUNT;
+    const raw = JSON.parse(fs.readFileSync(visitorFallbackFile, 'utf8'));
+    const n = Number(raw?.count);
+    return Number.isFinite(n) ? Math.max(VISITOR_BASE_COUNT, Math.floor(n)) : VISITOR_BASE_COUNT;
+  } catch {
+    return VISITOR_BASE_COUNT;
+  }
+}
+
+async function writeFallbackVisitorCount(count) {
+  try {
+    await fs.promises.mkdir(visitorFallbackDir, { recursive: true });
+    await fs.promises.writeFile(visitorFallbackFile, JSON.stringify({ count }), 'utf8');
+  } catch (err) {
+    console.warn('[Visitor Counter] Gagal menulis fallback file:', err?.message || err);
+  }
+}
+
+async function getVisitorCount() {
+  try {
+    if (!prisma.visitorCounter) throw new Error('Model visitorCounter belum tersedia (jalankan prisma generate).');
+    const row = await prisma.visitorCounter.findUnique({ where: { id: VISITOR_COUNTER_ID } });
+    return Math.max(VISITOR_BASE_COUNT, row?.count ?? VISITOR_BASE_COUNT);
+  } catch (err) {
+    if (!visitorDbWarned) {
+      visitorDbWarned = true;
+      console.warn('[Visitor Counter] DB belum siap, memakai fallback file:', err?.message || err);
+    }
+    return readFallbackVisitorCount();
+  }
+}
+
+async function incrementVisitorCount() {
+  try {
+    if (!prisma.visitorCounter) throw new Error('Model visitorCounter belum tersedia (jalankan prisma generate).');
+    const row = await prisma.visitorCounter.upsert({
+      where: { id: VISITOR_COUNTER_ID },
+      update: { count: { increment: 1 } },
+      create: { id: VISITOR_COUNTER_ID, count: VISITOR_BASE_COUNT + 1 }
+    });
+    return Math.max(VISITOR_BASE_COUNT, row.count);
+  } catch (err) {
+    if (!visitorDbWarned) {
+      visitorDbWarned = true;
+      console.warn('[Visitor Counter] DB belum siap, memakai fallback file:', err?.message || err);
+    }
+    const next = readFallbackVisitorCount() + 1;
+    await writeFallbackVisitorCount(next);
+    return next;
+  }
+}
+
+app.get('/api/visitor-count', apiLimiter, async (_req, res) => {
+  try {
+    const count = await getVisitorCount();
+    res.json({ success: true, count });
+  } catch (err) {
+    console.error('[Visitor Counter GET Error]:', err);
+    res.status(500).json({ success: false, error: 'Gagal membaca jumlah pengunjung.' });
+  }
+});
+
+app.post('/api/visitor-count', writeLimiter, async (_req, res) => {
+  try {
+    const count = await incrementVisitorCount();
+    res.json({ success: true, count });
+  } catch (err) {
+    console.error('[Visitor Counter POST Error]:', err);
+    res.status(500).json({ success: false, error: 'Gagal memperbarui jumlah pengunjung.' });
+  }
+});
+
 // ── GET /api/:table — whitelist model + RBAC ─────────────────────
 const TABLE_TO_MODEL = {
   users: 'user', user: 'user',
@@ -843,6 +927,7 @@ const SYNC_FIELDS = {
     kuota:          'number',
     deadline:       'date',
     status:         'string',
+    createdAt:      'date',
   },
   pengajuan_magang: {
     mahasiswaId:       'string',
@@ -886,6 +971,7 @@ const SYNC_FIELDS = {
     status:       'string',
     isPinned:     'boolean',
     showOnHome:   'boolean',
+    createdAt:    'date',
   },
   berita: {
     judul:     'string',
@@ -899,6 +985,7 @@ const SYNC_FIELDS = {
     isPinned:  'boolean',
     status:    'string',
     viewCount: 'number',
+    createdAt: 'date',
   },
   pengumuman: {
     judul:     'string',
@@ -1125,7 +1212,7 @@ const SYNC_FIELDS = {
 const FIELD_RULES = {
   string: (v, max = 200) => (v == null || v === '' ? null : String(v).slice(0, max)),
   text: (v, max = 20000) => (v == null ? null : String(v).slice(0, max)),
-  number: (v) => (Number.isFinite(Number(v)) ? Number(v) : null),
+  number: (v) => (v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null)),
   boolean: (v) => !!v,
   stringArr: (v) => (Array.isArray(v) ? v.slice(0, 50).map((x) => String(x).slice(0, 500)) : []),
   // json: untuk field array/object (experiences, certificates, dll)
@@ -1207,10 +1294,14 @@ function buildSyncData(entity, payload) {
   const data = {};
   const ignored = [];
   for (const [key, raw] of Object.entries(payload)) {
-    if (key === 'id' || key === 'createdAt' || key === 'updatedAt') continue;
+    if (key === 'id' || key === 'updatedAt') continue;
+    // createdAt hanya diteruskan bila entity mengizinkannya (mis. tanggal upload manual konten/berita)
+    if (key === 'createdAt' && !spec.createdAt) continue;
     const rule = spec[key];
     if (!rule) { ignored.push(key); continue; }
-    data[key] = FIELD_RULES[rule](raw);
+    const value = FIELD_RULES[rule](raw);
+    if (key === 'createdAt' && value == null) continue;
+    data[key] = value;
   }
   return { data, ignored };
 }
@@ -1230,7 +1321,7 @@ function createDefaults(entity) {
     mahasiswa: { programStudi: '-', fakultas: '-', angkatan: '', skills: [], semester: 1 },
     alumni: { programStudi: '-', fakultas: '-', tahunLulus: '', statusPekerjaan: 'belum_bekerja' },
     mitra: { namaInstansi: '', kontakPerson: '', email: '', statusKerjaSama: 'PENDING' },
-    lowongan: { judul: '', namaInstansi: '', lokasi: '', tipe: 'KERJA', status: 'PUBLISHED', sumber: 'admin', deadline: now },
+    lowongan: { judul: '', namaInstansi: '', lokasi: '', tipe: 'KERJA', status: 'PUBLISHED', sumber: 'admin' },
     pengajuan_magang: { namaMahasiswa: '', nim: '', programStudi: '-', tujuanMagang: '', status: 'SUBMITTED' },
     tracer_study: { statusPekerjaan: 'belum_bekerja' },
     konten_karir: { jenis: 'program', judul: '', body: '', status: 'draft' },
@@ -1402,7 +1493,7 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
         if (['full-time', 'part-time', 'freelance', 'kontrak'].includes(jp)) data.jenisPekerjaan = jp;
         else delete data.jenisPekerjaan;
       }
-      if ('deadline' in data && !(data.deadline instanceof Date)) delete data.deadline;
+      if ('deadline' in data && data.deadline !== null && !(data.deadline instanceof Date)) delete data.deadline;
       if (r !== 'ADMIN') delete data.createdBy;   // MITRA: createdBy sudah dipaksa requesterId di atas
       const result = await prisma.lowongan.upsert({
         where: { id: payload.id },
@@ -1770,8 +1861,8 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
       const cfgId = payload.id || 'konseling_config_default';
       const result = await prisma.konselingConfig.upsert({
         where: { id: cfgId },
-        update: { deskripsi: JSON.stringify(payload) },
-        create: { id: cfgId, deskripsi: JSON.stringify(payload) }
+        update: { deskripsi: JSON.stringify(payload), updatedAt: new Date() },
+        create: { id: cfgId, deskripsi: JSON.stringify(payload), updatedAt: new Date() }
       });
       return res.json({ success: true, result });
     }
@@ -1999,7 +2090,7 @@ const distDir = path.join(__dirname, 'dist');
 
 // ── Upload gambar lokal → folder uploads/ (menggantikan Supabase Storage) ──
 const uploadsDir = path.join(__dirname, 'uploads');
-const UPLOAD_FOLDERS = new Set(['berita', 'konten', 'lowongan', 'team', 'profile', 'galeri', 'hero']);
+const UPLOAD_FOLDERS = new Set(['berita', 'konten', 'lowongan', 'team', 'profile', 'galeri', 'hero', 'konseling']);
 const detectImageExt = (b) => {
   if (b.length < 12) return null;
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
@@ -2087,6 +2178,19 @@ app.listen(PORT, async () => {
     } catch (migErr) {
       // Jangan crash server — log saja. Jika kolom sudah ada, ALTER IF NOT EXISTS aman.
       console.warn('⚠️  [Auto-Migration] Warning (bisa diabaikan jika kolom sudah ada):', migErr?.message);
+    }
+    try {
+      await prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS "visitor_counters" (
+          "id" TEXT NOT NULL,
+          "count" INTEGER NOT NULL DEFAULT 1000,
+          "updatedAt" TIMESTAMP(3) NOT NULL,
+          CONSTRAINT "visitor_counters_pkey" PRIMARY KEY ("id")
+        )
+      `);
+      console.log('✅ [Auto-Migration] Tabel visitor_counters siap.');
+    } catch (migErr) {
+      console.warn('⚠️  [Auto-Migration] Warning visitor_counters:', migErr?.message);
     }
   }
 });

@@ -42,6 +42,7 @@ import {
   LaporanProdi,
   DokumenHibah
 } from './types';
+import { API_BASE_URL } from './config/api';
 import {
   fetchInitialDatabaseFromSupabase,
   fetchPublicDatabase,
@@ -1470,29 +1471,84 @@ export function isJobDeadlinePassed(deadlineStr?: string | Date | null): boolean
 
 /* ─────────────────────────────────────────────────────────────────
    VISITOR COUNTER HELPER
+   Counter global di server (mulai dari 1.000). Jika backend tidak bisa
+   dihubungi (mis. preview lokal tanpa server), fallback ke localStorage
+   tetap mulai dari 1.000.
 ───────────────────────────────────────────────────────────────── */
-export function trackAndGetVisitorCount(): string {
-  // Untuk rilis live hosting: Dimulai dari 0 dan bertambah secara otomatis & alami per sesi peramban unik
-  const BASE_VISITOR_COUNT = 0;
-  const STORAGE_KEY = 'cdc_umk_visitor_count';
-  const SESSION_KEY = 'cdc_umk_session_tracked';
+const BASE_VISITOR_COUNT = 1000;
+const VISITOR_STORAGE_KEY = 'cdc_umk_visitor_count';
+const VISITOR_SESSION_KEY = 'cdc_umk_session_tracked';
 
-  let currentCount = BASE_VISITOR_COUNT;
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    const parsed = parseInt(saved, 10);
-    if (!isNaN(parsed)) {
-      currentCount = Math.max(BASE_VISITOR_COUNT, parsed);
+function getCachedVisitorCount(): number {
+  try {
+    const saved = localStorage.getItem(VISITOR_STORAGE_KEY);
+    if (saved) {
+      const parsed = parseInt(saved, 10);
+      if (!isNaN(parsed)) return Math.max(BASE_VISITOR_COUNT, parsed);
     }
-  }
+  } catch { /* abaikan */ }
+  return BASE_VISITOR_COUNT;
+}
 
-  if (!sessionStorage.getItem(SESSION_KEY)) {
-    currentCount += 1;
-    localStorage.setItem(STORAGE_KEY, currentCount.toString());
-    sessionStorage.setItem(SESSION_KEY, 'true');
-  }
+/** Nilai tampilan saat ini (sinkron, dibaca dari cache yang disinkronkan server). */
+export function trackAndGetVisitorCount(): string {
+  return `${getCachedVisitorCount().toLocaleString('id-ID')}+`;
+}
 
-  return `${currentCount.toLocaleString('id-ID')}+`;
+/**
+ * Sinkronkan counter dengan server:
+ * - Kunjungan pertama dalam sesi browser ini → POST /visitor-count (server +1).
+ * - Refresh / navigasi berikutnya dalam sesi yang sama → GET /visitor-count (baca saja).
+ * Hasilnya disimpan ke cache localStorage lalu memicu render ulang komponen.
+ */
+let visitorSyncPromise: Promise<void> | null = null;
+
+/**
+ * Sinkronkan counter dengan server:
+ * - Kunjungan pertama dalam sesi browser ini → POST /visitor-count (server +1).
+ * - Refresh / navigasi berikutnya dalam sesi yang sama → GET /visitor-count (baca saja).
+ * Hasilnya disimpan ke cache localStorage lalu memicu render ulang komponen.
+ * Promise di-cache agar React StrictMode / pemanggilan ganda tidak menambah 2x.
+ */
+export function syncVisitorCount(): Promise<void> {
+  if (visitorSyncPromise) return visitorSyncPromise;
+
+  visitorSyncPromise = (async () => {
+    let alreadyTracked = false;
+    try {
+      alreadyTracked = sessionStorage.getItem(VISITOR_SESSION_KEY) === 'true';
+    } catch { /* abaikan */ }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/visitor-count`, {
+        method: alreadyTracked ? 'GET' : 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      const serverCount = Number(data?.count);
+      if (!Number.isFinite(serverCount)) throw new Error('Respons counter tidak valid');
+      const normalized = Math.max(BASE_VISITOR_COUNT, Math.floor(serverCount));
+      localStorage.setItem(VISITOR_STORAGE_KEY, String(normalized));
+      sessionStorage.setItem(VISITOR_SESSION_KEY, 'true');
+    } catch {
+      // Fallback lokal (server offline): tetap mulai dari 1.000 dan hitung per sesi
+      if (!alreadyTracked) {
+        const next = getCachedVisitorCount() + 1;
+        try {
+          localStorage.setItem(VISITOR_STORAGE_KEY, String(next));
+          sessionStorage.setItem(VISITOR_SESSION_KEY, 'true');
+        } catch { /* abaikan */ }
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      try { window.dispatchEvent(new CustomEvent('cdc_data_updated')); } catch { /* abaikan */ }
+    }
+  })();
+
+  return visitorSyncPromise;
 }
 
 // Helper untuk nomor WhatsApp Admin (Lapor Prestasi)
@@ -1624,20 +1680,14 @@ export function getKonselingConfig(): KonselingConfig {
   return DEFAULT_KONSELING_CONFIG;
 }
 
-export function saveKonselingConfig(config: KonselingConfig): void {
+export async function saveKonselingConfig(config: KonselingConfig): Promise<void> {
   const updated = {
     ...config,
     updatedAt: new Date().toISOString()
   };
   localStorage.setItem('cdc_umk_konseling_config', JSON.stringify(updated));
-  // FIX: sync ke Supabase (fire-and-forget)
-  setTimeout(async () => {
-    try {
-      await syncKonselingConfigToSupabase(updated);
-    } catch (e: any) {
-      console.error('[Sync GAGAL → Supabase] konseling_config:', e?.message || e);
-    }
-  }, 0);
+  // Sync ke server/database — tunggu hasilnya agar UI bisa menampilkan error bila gagal.
+  await syncKonselingConfigToSupabase(updated);
 }
 
 /* =========================================================

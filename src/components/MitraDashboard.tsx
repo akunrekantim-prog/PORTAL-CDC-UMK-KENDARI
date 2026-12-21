@@ -815,7 +815,7 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
     setLokasi(job.lokasi);
     setGaji(job.gaji || 'Kompetitif');
     setKuota(job.kuota ? String(job.kuota) : '3');
-    setDeadline(job.deadline);
+    setDeadline(job.deadline || '');
     setCompanyLogoUrl(job.companyLogo || '');
     setPosterUrl(job.flyer || job.imageUrl || job.bannerImage || (job.flyers && job.flyers[0]) || '');
     setCtaEnabled(job.ctaEnabled === true || Boolean(job.linkEksternal) || Boolean(job.ctaLabel));

@@ -15,7 +15,8 @@ import {
 import {
   initializeDB,
   getFromDB,
-  sortJobsByNewest
+  sortJobsByNewest,
+  syncVisitorCount
 } from './data';
 import { API_BASE_URL } from './config/api';
 import { slugify } from './utils/shareUtils';
@@ -117,6 +118,8 @@ export default function App() {
       await initializeDB();
       reloadDatabase();
       setIsBooting(false);
+      // Hitung kunjungan global di server (sekali per sesi browser) & sinkronkan angka pengunjung
+      syncVisitorCount().catch(() => {});
 
       // Session Restore: cek token & session_id di localStorage
       try {

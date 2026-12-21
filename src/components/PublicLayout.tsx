@@ -2372,7 +2372,7 @@ export default function PublicLayout({
                               {/* Card Body */}
                               <div className="p-5 space-y-3">
                                 <div className="text-xs font-extrabold text-amber-600 uppercase tracking-wide truncate">
-                                  <span>{item.prodi || 'UM KENDARI'}</span>
+                                  <span>{item.prodi || '-'}</span>
                                 </div>
 
                                 <h3 className="font-extrabold text-slate-900 text-base leading-snug group-hover:text-[#0077C6] transition-colors line-clamp-2">
@@ -2380,7 +2380,7 @@ export default function PublicLayout({
                                 </h3>
 
                                 <p className="text-slate-600 text-xs leading-relaxed line-clamp-3">
-                                  {item.body}
+                                  {stripHtmlTags(item.body)}
                                 </p>
                               </div>
                             </div>
@@ -2388,7 +2388,7 @@ export default function PublicLayout({
                             {/* Card Footer */}
                             <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs">
                               <div className="font-bold text-slate-800 truncate max-w-[150px]" title={item.namaMahasiswa}>
-                                {item.namaMahasiswa}
+                                {item.namaMahasiswa || '-'}
                               </div>
                               <span className="text-[#0077C6] font-extrabold text-[11px] flex items-center gap-1 group-hover:translate-x-0.5 transition-transform shrink-0">
                                 Detail <ArrowRight className="w-3.5 h-3.5" />

@@ -660,7 +660,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
                       <span className="text-slate-600">Kuota</span>
                     </div>
                     <span className="font-extrabold text-slate-900 text-right min-w-0">
-                      {job.kuota && Number(job.kuota) > 0 ? `${job.kuota} Orang` : 'Terbuka / Sesuai Kebutuhan'}
+                      {job.kuota && Number(job.kuota) > 0 ? `${job.kuota} Orang` : '-'}
                     </span>
                   </div>
 
@@ -674,7 +674,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
                     </div>
                     <div className="text-right">
                       <span className={`font-extrabold text-xs sm:text-sm ${isExpired ? 'text-rose-600' : 'text-slate-900'}`}>
-                        {formatDateDisplay(job.deadline)}
+                        {job.deadline ? formatDateDisplay(job.deadline) : '-'}
                       </span>
                     </div>
                   </div>

@@ -1,10 +1,10 @@
 import React from 'react';
 import DOMPurify from 'isomorphic-dompurify'; // Sanitizes HTML for security
 
-const EVENT_META_COMMENT = /<!--\s*CDC_EVENT_META:[\s\S]*?-->/g;
-const ESCAPED_EVENT_META_COMMENT = /&lt;!--\s*CDC_EVENT_META:[\s\S]*?--&gt;/gi;
+const EVENT_META_COMMENT = /<!--\s*CDC_(?:EVENT|PRESTASI)_META:[\s\S]*?-->/g;
+const ESCAPED_EVENT_META_COMMENT = /&lt;!--\s*CDC_(?:EVENT|PRESTASI)_META:[\s\S]*?--&gt;/gi;
 
-/** Hapus metadata internal event yang disisipkan di body agar tidak tampil sebagai teks. */
+/** Hapus metadata internal event/prestasi yang disisipkan di body agar tidak tampil sebagai teks. */
 export function stripInternalEventMeta(raw = ''): string {
   return raw
     .replace(EVENT_META_COMMENT, '')

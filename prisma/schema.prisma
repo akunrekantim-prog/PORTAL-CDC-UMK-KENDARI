@@ -230,7 +230,7 @@ model Lowongan {
   gaji           String?
   benefit        String[]       @default([])
   kuota          Int?
-  deadline       DateTime
+  deadline       DateTime?
   status         StatusLowongan @default(PUBLISHED)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
@@ -600,6 +600,14 @@ model VisiMisiConfig {
   updatedAt DateTime @default(now())
 
   @@map("visi_misi_configs")
+}
+
+model VisitorCounter {
+  id        String   @id
+  count     Int      @default(1000)
+  updatedAt DateTime @updatedAt
+
+  @@map("visitor_counters")
 }
 
 model SocialMediaItem {

@@ -259,6 +259,17 @@ const KONTEN_CARD_LIST: JenisKonten[] = [
 const formatTanggal = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
 
+// Konversi ISO string → nilai input type="date" (YYYY-MM-DD, waktu lokal)
+const toDateInputValue = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 const readFileAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -567,6 +578,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
   const [kAdminWaNum, setKAdminWaNum] = useState(konselingCfg.adminWaNumber || '');
   const [kAdminWaMsg, setKAdminWaMsg] = useState(konselingCfg.adminWaDefaultMessage || '');
   const [kPublished, setKPublished] = useState<boolean>(konselingCfg.published !== false);
+  const [kPosterUploading, setKPosterUploading] = useState(false);
+  const [kSaving, setKSaving] = useState(false);
 
   // State collapsible grup sidebar + Visi & Misi
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
@@ -1160,6 +1173,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
   const [eDeadline, setEDeadline] = useState('');
   const [eLinkCta, setELinkCta] = useState('');
   const [eStatus, setEStatus] = useState<'draft' | 'published'>('published');
+  // Tanggal upload/terbit konten (bisa diubah manual oleh admin)
+  const [eTanggalUpload, setETanggalUpload] = useState('');
   // Field khusus event layanan (workshop / softskill / seminar)
   const [eTanggal, setETanggal] = useState('');
   const [eWaktu, setEWaktu] = useState('');
@@ -1404,7 +1419,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       const mappedJenis = (item.jenis === 'workshop' || item.jenis === 'softskill' || item.jenis === 'seminar') ? 'event' : item.jenis;
       setEJenis(mappedJenis);
       setEJudul(item.judul);
-      setEBody((item.body || '').replace(/<!--CDC_EVENT_META:.*?-->/g, '').trim());
+      setEBody((item.body || '').replace(/<!--\s*CDC_(?:EVENT|PRESTASI)_META:[\s\S]*?-->/g, '').trim());
       setEPenulis(item.penulis || 'Admin Website');
       setEThumbnail(item.thumbnail || '');
       setEPosterImage(item.gambarPoster || item.thumbnail || '');
@@ -1421,6 +1436,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       setEDeadline(item.deadline || '');
       setELinkCta(item.linkCta || '');
       setEStatus(item.status);
+      setETanggalUpload(toDateInputValue(item.createdAt));
       setETanggal(item.tanggal || '');
       setEWaktu(item.waktu || '');
       setELokasiEvent(item.lokasiEvent || '');
@@ -1447,6 +1463,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       setENamaInstansi((jenis === 'workshop' || jenis === 'softskill' || jenis === 'seminar' || jenis === 'event') ? 'CDC UM Kendari' : '');
       setELinkLamar(''); setEKategori((jenis || 'berita') === 'presentasi' ? 'internasional' : ((jenis || 'berita') === 'berita' ? 'Umum' : ((jenis || 'berita') === 'event' ? 'Seminar' : ''))); setEScope('LOKAL');
       setEGaji(''); setEKuota(''); setEDeadline(''); setELinkCta(''); setEStatus('published');
+      setETanggalUpload(toDateInputValue(new Date().toISOString()));
       setETanggal(''); setEWaktu(''); setELokasiEvent(''); setEPembicara(''); setEKuotaEvent(''); setELinkDaftar(''); setECtaEnabled(false); setECtaLabel('Daftar Sekarang'); setEStatusEvent('buka');
       setESubKategori('akademik'); setENamaMahasiswa(''); setEProdi('');
       setETahunPres(new Date().getFullYear().toString()); setEPeringkat('Juara 1'); setETerverifikasi(true);
@@ -1488,6 +1505,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
   const [lGaji, setLGaji] = useState('');
   const [lKuota, setLKuota] = useState('');
   const [lDeadline, setLDeadline] = useState('');
+  const [lTanggalUpload, setLTanggalUpload] = useState('');
   const [lDeskripsi, setLDeskripsi] = useState('');
   const [lTanggungJawab, setLTanggungJawab] = useState('');
   const [lKualifikasi, setLKualifikasi] = useState('');
@@ -1540,7 +1558,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       setLLokasi(item.lokasi);
       setLGaji(item.gaji || '');
       setLKuota(item.kuota != null ? String(item.kuota) : '');
-      setLDeadline(item.deadline);
+      setLDeadline(item.deadline || '');
+      setLTanggalUpload(toDateInputValue(item.createdAt));
       setLDeskripsi(item.deskripsi || '');
       setLTanggungJawab(Array.isArray(item.tanggungJawab) ? item.tanggungJawab.join('\n') : (item.tanggungJawab || ''));
       setLKualifikasi(Array.isArray(item.kualifikasi) ? item.kualifikasi.join('\n') : '');
@@ -1557,6 +1576,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       setEditLowonganId(null);
       setLJudul(''); setLTipe('magang'); setLNamaInstansi(''); setLKategori('');
       setLLokasi(''); setLGaji('Kompetitif'); setLKuota(''); setLDeadline('');
+      setLTanggalUpload(toDateInputValue(new Date().toISOString()));
       setLDeskripsi(''); setLTanggungJawab(''); setLKualifikasi(''); setLKeahlian(''); setLBenefit('');
       setLPosterUrl(''); setLLinkEksternal(''); setLCtaEnabled(false); setLCtaLabel('Lamar Pekerjaan'); setLJenisPekerjaan('full-time'); setLStatus('draft');
       setLIsPinned(false);
@@ -1594,8 +1614,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
   };
 
   const handleSaveLowongan = async () => {
-    if (!lJudul.trim() || !lNamaInstansi.trim() || !lLokasi.trim() || !lDeadline.trim()) {
-      triggerToast('error', 'Field bertanda * wajib diisi (Judul, Instansi, Lokasi, Deadline).');
+    if (!lJudul.trim() || !lNamaInstansi.trim() || !lLokasi.trim()) {
+      triggerToast('error', 'Field bertanda * wajib diisi (Judul, Instansi, Lokasi).');
       return;
     }
     if (lCtaEnabled && !lLinkEksternal.trim()) {
@@ -1628,15 +1648,28 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       lokasi: lLokasi.trim(),
       kategori: lKategori.trim() || undefined,
       gaji: lGaji.trim() || 'Kompetitif',
-      kuota: lKuota ? Number(lKuota) : 1,
-      deadline: lDeadline,
+      kuota: lKuota && lKuota.trim() !== '' ? Number(lKuota) : null,
+      deadline: lDeadline || null,
       deskripsi: lDeskripsi,
       tanggungJawab: parseLines(lTanggungJawab),
       kualifikasi: parseLines(lKualifikasi),
       keahlian: parseLines(lKeahlian),
       benefit: parseLines(lBenefit),
       status: lStatus,
-      createdAt: existing?.createdAt || new Date().toISOString()
+      createdAt: (() => {
+        const existingIso = existing?.createdAt;
+        if (lTanggalUpload) {
+          const [y, m, d] = lTanggalUpload.split('-').map(Number);
+          if (y && m && d) {
+            const existingDate = existingIso ? new Date(existingIso) : null;
+            const hasValidExisting = existingDate && !Number.isNaN(existingDate.getTime());
+            const ref = hasValidExisting ? existingDate! : new Date();
+            const picked = new Date(y, m - 1, d, ref.getHours(), ref.getMinutes(), ref.getSeconds());
+            if (!Number.isNaN(picked.getTime())) return picked.toISOString();
+          }
+        }
+        return existingIso || new Date().toISOString();
+      })()
     };
 
     try {
@@ -2022,7 +2055,28 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       peringkat: eJenis === 'presentasi' ? ePeringkat.trim() : undefined,
       terverifikasi: eJenis === 'presentasi' ? eTerverifikasi : undefined,
       status: eStatus,
-      createdAt: editId ? (konten.find((k) => k.id === editId)?.createdAt || now) : now,
+      createdAt: (() => {
+        // Tanggal upload manual dari form (input date) → ISO; jam dipertahankan dari data lama / jam sekarang
+        const existingIso = editId ? konten.find((k) => k.id === editId)?.createdAt : undefined;
+        if (eTanggalUpload) {
+          const [y, m, d] = eTanggalUpload.split('-').map(Number);
+          if (y && m && d) {
+            const existingDate = existingIso ? new Date(existingIso) : null;
+            const hasValidExisting = existingDate && !Number.isNaN(existingDate.getTime());
+            const ref = hasValidExisting ? existingDate! : new Date();
+            const picked = new Date(
+              y,
+              m - 1,
+              d,
+              ref.getHours(),
+              ref.getMinutes(),
+              ref.getSeconds()
+            );
+            if (!Number.isNaN(picked.getTime())) return picked.toISOString();
+          }
+        }
+        return existingIso || now;
+      })(),
       updatedAt: now,
       createdBy: 'usr_admin',
       createdByName: 'Admin Website',
@@ -2472,23 +2526,55 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
    *  RENDER KELOLA KONSELING KARIR
    * =======================================================*/
   const renderKonselingSection = () => {
-              const handleSaveGeneralConfig = () => {
-                const updated: KonselingConfig = {
-                  ...konselingCfg,
-                  title: kTitle,
-                  subtitle: kSubtitle,
-                  posterUrl: kPosterUrl,
-                  narasiWa: kNarasiWa,
-                  adminWaNumber: kAdminWaNum,
-                  adminWaDefaultMessage: kAdminWaMsg,
-                  published: kPublished
-                };
-                saveKonselingConfig(updated);
-                setKonselingCfg(updated);
-                triggerToast('success', `Pengaturan Konseling Karir berhasil disimpan! (${kPublished ? 'Published' : 'Draft'})`);
+              const persistKonseling = async (updatedConfig: KonselingConfig, successMsg: string): Promise<boolean> => {
+                try {
+                  await saveKonselingConfig(updatedConfig);
+                  setKonselingCfg(updatedConfig);
+                  triggerToast('success', successMsg);
+                  return true;
+                } catch (e: any) {
+                  console.error('[Sync GAGAL → Supabase] konseling_config:', e?.message || e);
+                  triggerToast('error', e?.message || 'Gagal menyimpan data konseling ke server/database.');
+                  return false;
+                }
               };
 
-              const handleSaveInfoItem = (e: React.FormEvent) => {
+              const handleSaveGeneralConfig = async () => {
+                if (kSaving) return;
+                setKSaving(true);
+                try {
+                  let finalPosterUrl = kPosterUrl;
+                  // Pastikan poster base64 (jika belum sempat terunggah) dikirim ke server dulu
+                  if (finalPosterUrl && finalPosterUrl.startsWith('data:')) {
+                    const cloudUrl = await uploadDataUrlToStorage(finalPosterUrl, 'konseling');
+                    if (!cloudUrl) {
+                      triggerToast('error', 'Gagal mengunggah gambar poster ke server. Coba unggah ulang gambar.');
+                      return;
+                    }
+                    finalPosterUrl = cloudUrl;
+                    setKPosterUrl(cloudUrl);
+                  }
+                  const updated: KonselingConfig = {
+                    ...konselingCfg,
+                    title: kTitle,
+                    subtitle: kSubtitle,
+                    posterUrl: finalPosterUrl,
+                    narasiWa: kNarasiWa,
+                    adminWaNumber: kAdminWaNum,
+                    adminWaDefaultMessage: kAdminWaMsg,
+                    published: kPublished
+                  };
+                  const ok = await persistKonseling(updated, `Pengaturan Konseling Karir berhasil disimpan! (${kPublished ? 'Published' : 'Draft'})`);
+                  if (!ok) {
+                    // Tetap simpan perubahan di state lokal agar tidak hilang saat dicoba lagi
+                    setKonselingCfg(updated);
+                  }
+                } finally {
+                  setKSaving(false);
+                }
+              };
+
+              const handleSaveInfoItem = async (e: React.FormEvent) => {
                 e.preventDefault();
                 if (!infoJudul.trim()) {
                   triggerToast('error', 'Judul penjelasan wajib diisi.');
@@ -2514,19 +2600,15 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                 }
 
                 const updatedConfig = { ...konselingCfg, infoItems: updatedItems };
-                saveKonselingConfig(updatedConfig);
-                setKonselingCfg(updatedConfig);
-                setShowInfoModal(false);
-                triggerToast('success', editInfoId ? 'Penjelasan topik berhasil diperbarui.' : 'Penjelasan topik baru ditambahkan.');
+                const ok = await persistKonseling(updatedConfig, editInfoId ? 'Penjelasan topik berhasil diperbarui.' : 'Penjelasan topik baru ditambahkan.');
+                if (ok) setShowInfoModal(false);
               };
 
-              const handleDeleteInfoItem = (id: string) => {
+              const handleDeleteInfoItem = async (id: string) => {
                 if (confirm('Hapus item penjelasan topik ini?')) {
                   const updatedItems = (konselingCfg.infoItems || []).filter((item) => item.id !== id);
                   const updatedConfig = { ...konselingCfg, infoItems: updatedItems };
-                  saveKonselingConfig(updatedConfig);
-                  setKonselingCfg(updatedConfig);
-                  triggerToast('success', 'Penjelasan topik telah dihapus.');
+                  await persistKonseling(updatedConfig, 'Penjelasan topik telah dihapus.');
                 }
               };
 
@@ -2548,7 +2630,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                 setShowInfoModal(true);
               };
 
-              const handleSaveJadwalItem = (e: React.FormEvent) => {
+              const handleSaveJadwalItem = async (e: React.FormEvent) => {
                 e.preventDefault();
                 if (!jdwHari.trim() || !jdwJam.trim()) {
                   triggerToast('error', 'Hari dan Jam wajib diisi.');
@@ -2575,19 +2657,15 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                 }
 
                 const updatedConfig = { ...konselingCfg, jadwalItems: updatedItems };
-                saveKonselingConfig(updatedConfig);
-                setKonselingCfg(updatedConfig);
-                setShowJadwalModal(false);
-                triggerToast('success', editJadwalId ? 'Jadwal konseling berhasil diperbarui.' : 'Jadwal konseling baru ditambahkan.');
+                const ok = await persistKonseling(updatedConfig, editJadwalId ? 'Jadwal konseling berhasil diperbarui.' : 'Jadwal konseling baru ditambahkan.');
+                if (ok) setShowJadwalModal(false);
               };
 
-              const handleDeleteJadwalItem = (id: string) => {
+              const handleDeleteJadwalItem = async (id: string) => {
                 if (confirm('Hapus entri jadwal konseling ini?')) {
                   const updatedItems = (konselingCfg.jadwalItems || []).filter((item) => item.id !== id);
                   const updatedConfig = { ...konselingCfg, jadwalItems: updatedItems };
-                  saveKonselingConfig(updatedConfig);
-                  setKonselingCfg(updatedConfig);
-                  triggerToast('success', 'Jadwal konseling telah dihapus.');
+                  await persistKonseling(updatedConfig, 'Jadwal konseling telah dihapus.');
                 }
               };
 
@@ -2612,14 +2690,26 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
               };
 
               const handlePosterFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-                const file = e.target.files?.[0];
+                const input = e.target;
+                const file = input.files?.[0];
                 if (!file) return;
+                setKPosterUploading(true);
                 try {
                   const compressed = await compressImageAdaptive(file);
-                  setKPosterUrl(compressed);
-                  triggerToast('success', 'Gambar poster berhasil diunggah & dikompres!');
+                  // Upload ke server (folder uploads/konseling) agar URL tersimpan di database, bukan base64 raksasa
+                  const uploadedUrl = await uploadDataUrlToStorage(compressed, 'konseling');
+                  if (uploadedUrl) {
+                    setKPosterUrl(uploadedUrl);
+                    triggerToast('success', 'Gambar poster berhasil diunggah ke server!');
+                  } else {
+                    setKPosterUrl(compressed);
+                    triggerToast('error', 'Gagal mengunggah gambar ke server. Gambar akan dicoba unggah ulang saat klik Simpan.');
+                  }
                 } catch (err: any) {
                   triggerToast('error', 'Gagal memuat gambar poster.');
+                } finally {
+                  setKPosterUploading(false);
+                  input.value = '';
                 }
               };
 
@@ -2639,9 +2729,10 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
 
                     <button
                       onClick={handleSaveGeneralConfig}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#000066] hover:bg-blue-900 text-white rounded-xl font-bold text-xs shadow-md transition"
+                      disabled={kSaving || kPosterUploading}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#000066] hover:bg-blue-900 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl font-bold text-xs shadow-md transition"
                     >
-                      <Save className="w-4 h-4" /> Simpan Semua Pengaturan
+                      <Save className="w-4 h-4" /> {kSaving ? 'Menyimpan...' : 'Simpan Semua Pengaturan'}
                     </button>
                   </div>
 
@@ -2707,8 +2798,12 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                               type="file"
                               accept="image/*"
                               onChange={handlePosterFileChange}
-                              className="text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+                              disabled={kPosterUploading}
+                              className="text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer disabled:opacity-60"
                             />
+                            {kPosterUploading && (
+                              <span className="text-[11px] text-emerald-700 font-semibold self-center">Mengunggah gambar ke server...</span>
+                            )}
                           </div>
                           <input
                             type="text"
@@ -4846,10 +4941,15 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                           </div>
                           <div className="space-y-1.5">
                             <label className="text-xs font-medium text-slate-500">Kuota (Orang)</label>
-                            <input value={lKuota} onChange={(e) => setLKuota(e.target.value)} type="number" min="1" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                            <input value={lKuota} onChange={(e) => setLKuota(e.target.value)} type="number" min="1" placeholder="Kosongkan jika tidak dibatasi" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
                           </div>
                           <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-slate-500">Deadline Pendaftaran *</label>
+                            <label className="text-xs font-medium text-slate-500">Tanggal Upload</label>
+                            <input value={lTanggalUpload} onChange={(e) => setLTanggalUpload(e.target.value)} type="date" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                            <p className="text-[10px] text-slate-400">Tanggal yang tampil sebagai waktu terbit/unggah lowongan. Bisa diubah manual.</p>
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-slate-500">Deadline Pendaftaran <span className="text-slate-400 font-normal">(Opsional)</span></label>
                             <input value={lDeadline} onChange={(e) => setLDeadline(e.target.value)} type="date" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
                           </div>
                           <div className="space-y-2 sm:col-span-2 bg-blue-50/50 border border-blue-200 rounded-xl p-4">
@@ -4994,6 +5094,19 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                           placeholder={eJenis === 'event' ? 'Judul konten (opsional jika sudah ada pamflet gambar)' : 'Judul konten'}
                         />
                       </div>
+
+                      {eJenis !== 'presentasi' && (
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-medium text-slate-500">Tanggal Upload</label>
+                          <input
+                            type="date"
+                            value={eTanggalUpload}
+                            onChange={(e) => setETanggalUpload(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                          />
+                          <p className="text-[10px] text-slate-400">Tanggal yang tampil sebagai waktu terbit/unggah konten. Bisa diubah manual.</p>
+                        </div>
+                      )}
 
                       {eJenis === 'berita' && (
                         <>
@@ -5334,6 +5447,11 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                           <div className="space-y-1.5">
                             <label className="text-xs font-medium text-slate-500">Peringkat / Capaian</label>
                             <input value={ePeringkat} onChange={(e) => setEPeringkat(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" placeholder="Juara 1 / Gold Medal" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-slate-500">Tanggal Upload</label>
+                            <input value={eTanggalUpload} onChange={(e) => setETanggalUpload(e.target.value)} type="date" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                            <p className="text-[10px] text-slate-400">Tanggal yang tampil sebagai waktu terbit/unggah prestasi. Bisa diubah manual.</p>
                           </div>
                           <div className="space-y-1.5 sm:col-span-2 flex flex-col gap-2 pt-1 border-t border-slate-100">
                             <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
@@ -10325,7 +10443,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
                           <div className="text-slate-400 font-medium">Total Pengunjung</div>
                           <div className="text-lg font-extrabold text-blue-900 mt-1 font-mono">{trackAndGetVisitorCount()}</div>
-                          <div className="text-[11px] text-slate-400 mt-1 italic">Di-track otomatis via peramban</div>
+                          <div className="text-[11px] text-slate-400 mt-1 italic">Di-track otomatis di server (mulai dari 1.000)</div>
                         </div>
                         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
                           <div className="text-slate-400 font-medium">Tahun Pengalaman</div>

@@ -217,8 +217,8 @@ export interface Lowongan {
   kategori?: string;
   gaji?: string;
   benefit: string[]; // parsed from JSON array
-  kuota?: number;
-  deadline: string; // YYYY-MM-DD
+  kuota?: number | null;
+  deadline?: string | null; // YYYY-MM-DD (opsional — kosong = tanpa batas waktu)
   status: StatusLowongan;
   createdAt: string;
 }

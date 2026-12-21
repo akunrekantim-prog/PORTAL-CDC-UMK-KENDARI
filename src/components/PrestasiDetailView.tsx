@@ -313,7 +313,7 @@ export default function PrestasiDetailView({
                       <User className="w-3.5 h-3.5 text-[#0077C6]" /> NAMA MAHASISWA / TIM
                     </div>
                     <div className="font-extrabold text-slate-900 leading-snug text-sm sm:text-base">
-                      {prestasi.namaMahasiswa || 'Tim Inovator UMK'}
+                      {prestasi.namaMahasiswa || '-'}
                     </div>
                   </div>
 
@@ -323,7 +323,7 @@ export default function PrestasiDetailView({
                       <GraduationCap className="w-3.5 h-3.5 text-[#0077C6]" /> PROGRAM STUDI / FAKULTAS
                     </div>
                     <div className="font-extrabold text-slate-900 leading-snug text-sm sm:text-base">
-                      {prestasi.prodi || 'UM Kendari'}
+                      {prestasi.prodi || '-'}
                     </div>
                   </div>
 
