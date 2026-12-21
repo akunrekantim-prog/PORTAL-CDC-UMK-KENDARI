@@ -244,7 +244,6 @@ app.get('/api/all-data', authenticateToken, apiLimiter, async (req, res) => {
     const surat_keputusan = await prisma.suratKeputusan.findMany();
     const kalender_kegiatan = await prisma.kalenderKegiatan.findMany();
     const laporan_kinerja = await prisma.laporanKinerja.findMany();
-    const mou_stakeholder = await prisma.mouStakeholder.findMany();
     const galeri_items = await prisma.galeriItem.findMany();
     const hero_slides = await prisma.heroSlide.findMany({ orderBy: { urutan: 'asc' } });
     const visi_misi_configs = await prisma.visiMisiConfig.findMany();
@@ -280,7 +279,6 @@ app.get('/api/all-data', authenticateToken, apiLimiter, async (req, res) => {
       surat_keputusan,
       kalender_kegiatan,
       laporan_kinerja,
-      mou_stakeholder,
       galeri_items,
       hero_slides,
       visi_misi_configs,
@@ -308,7 +306,6 @@ app.get('/api/public-data', apiLimiter, async (req, res) => {
     const pengumuman = await prisma.pengumuman.findMany({ where: { status: 'published' }, orderBy: { createdAt: 'desc' } });
     const hero_slides = await prisma.heroSlide.findMany({ where: { isActive: true }, orderBy: { urutan: 'asc' } });
     const galeri_items = await prisma.galeriItem.findMany();
-    const mou_stakeholder = await prisma.mouStakeholder.findMany();
     const anggota_tims = await prisma.anggotaTim.findMany({ where: { isActive: true }, orderBy: { urutan: 'asc' } });
     const visi_misi_configs = await prisma.visiMisiConfig.findMany();
     const social_media_items = await prisma.socialMediaItem.findMany({ where: { isActive: true } });
@@ -329,7 +326,6 @@ app.get('/api/public-data', apiLimiter, async (req, res) => {
       pengumuman,
       hero_slides,
       galeri_items,
-      mou_stakeholder,
       anggota_tims,
       visi_misi_configs,
       social_media_items,
@@ -633,7 +629,6 @@ const TABLE_TO_MODEL = {
   surat_keputusan: 'suratKeputusan', surat_keputusans: 'suratKeputusan',
   kalender_kegiatan: 'kalenderKegiatan', kalender_kegiatans: 'kalenderKegiatan',
   laporan_kinerja: 'laporanKinerja', laporan_kinerjas: 'laporanKinerja',
-  mou_stakeholder: 'mouStakeholder', mou_stakeholders: 'mouStakeholder',
   galeri_items: 'galeriItem', galeri_item: 'galeriItem',
   hero_slides: 'heroSlide', hero_slide: 'heroSlide',
   anggota_tims: 'anggotaTim', anggota_tim: 'anggotaTim',
@@ -852,14 +847,6 @@ const SYNC_FIELDS = {
     periode:   'string',
     fileUrl:   'string',
     deskripsi: 'text',
-  },
-  mou_stakeholder: {
-    namaInstansi:  'string',
-    logoUrl:       'photourl',
-    jenisMou:      'string',
-    tanggalMou:    'date',
-    berlakuHingga: 'date',
-    status:        'string',
   },
   galeri_items: {
     judul:     'string',
@@ -1101,7 +1088,6 @@ const REQUIRED_ON_CREATE = {
   surat_keputusan: ['judul'],
   kalender_kegiatan: ['judul'],
   laporan_kinerja: ['judul'],
-  mou_stakeholder: ['namaInstansi'],
   galeri_items: ['judul'],
   social_media: ['platform', 'url'],
   komentar_berita: ['beritaId', 'konten'],
@@ -1163,7 +1149,6 @@ function createDefaults(entity) {
     surat_keputusan: { judul: '', tanggal: now },
     kalender_kegiatan: { judul: '', tanggalMulai: now },
     laporan_kinerja: { judul: '', tahun: now.getFullYear() },
-    mou_stakeholder: { namaInstansi: '', status: 'aktif', tanggalMou: now },
     galeri_items: { judul: '' },
     social_media: { platform: 'website', url: '', isActive: true },
     komentar_berita: { nama: '', konten: '', status: 'PENDING' },
@@ -1186,7 +1171,7 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
   const requesterId = req.user?.id;
 
   // Validasi entity whitelist — 21 entity (10 lama + 11 tambahan 100% Supabase)
-  const allowedEntities = new Set(['users','user','mahasiswa','alumni','mitra','lowongan','pengajuan_magang','tracer_study','tracer_studies','konten_karir','berita','pengumuman','survei_lulusan','survei_lulusans','surat_keputusan','kalender_kegiatan','laporan_kinerja','mou_stakeholder','galeri_items','galeri_item','social_media','social_media_items','komentar_berita','komentar_beritas','uploaded_documents','anggota_tim','anggota_tims','hero_slide','hero_slides','konseling_config','konseling_configs','visi_misi_config','visi_misi_configs','campus_hiring','campus_hirings','job_fair_event','job_fair_events','dokumen_akreditasi','dokumen_akreditasis']);
+  const allowedEntities = new Set(['users','user','mahasiswa','alumni','mitra','lowongan','pengajuan_magang','tracer_study','tracer_studies','konten_karir','berita','pengumuman','survei_lulusan','survei_lulusans','surat_keputusan','kalender_kegiatan','laporan_kinerja','galeri_items','galeri_item','social_media','social_media_items','komentar_berita','komentar_beritas','uploaded_documents','anggota_tim','anggota_tims','hero_slide','hero_slides','konseling_config','konseling_configs','visi_misi_config','visi_misi_configs','campus_hiring','campus_hirings','job_fair_event','job_fair_events','dokumen_akreditasi','dokumen_akreditasis']);
   if (!allowedEntities.has(entity)) return res.status(400).json({ error: `Entity '${String(entity).slice(0,50)}' tidak didukung.` });
 
   // Payload size guard (sudah 2mb di parser, tambah check field length)
@@ -1563,29 +1548,6 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
       return res.json({ success: true, result });
     }
 
-    if (entity === 'mou_stakeholder') {
-      if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
-      const tglMou = (payload.tanggalMou || payload.createdAt) && !isNaN(Date.parse(payload.tanggalMou || payload.createdAt)) ? new Date(payload.tanggalMou || payload.createdAt) : null;
-      const mp = { ...payload };
-      if (!mp.namaInstansi && mp.judul) mp.namaInstansi = mp.judul;
-      if (!mp.logoUrl && mp.posterUrl) mp.logoUrl = mp.posterUrl;
-      if (!mp.jenisMou && mp.kategori) mp.jenisMou = mp.kategori;
-      const { data, ignored } = buildSyncData('mou_stakeholder', mp);
-      // CHECK constraint DB (lowercase)
-      const MS_OK = ['aktif', 'expired', 'dalam_proses'];
-      if ('status' in data) {
-        const msVal = String(data.status || '').toLowerCase();
-        data.status = MS_OK.includes(msVal) ? msVal : 'aktif';
-      }
-      if ('tanggalMou' in data && !(data.tanggalMou instanceof Date)) delete data.tanggalMou;
-      const result = await prisma.mouStakeholder.upsert({
-        where: { id: payload.id },
-        update: data,
-        create: { id: payload.id, ...createDefaults('mou_stakeholder'), tanggalMou: tglMou, ...data }
-      });
-      return res.json({ success: true, result });
-    }
-
     if (entity === 'galeri_items' || entity === 'galeri_item') {
       if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
       const imgUrl = payload.imageUrl || payload.posterUrl || payload.pdfUrl || payload.youtubeUrl ? String(payload.imageUrl || payload.posterUrl || payload.pdfUrl || payload.youtubeUrl).slice(0, 2048) : 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=800&auto=format&fit=crop';
@@ -1836,7 +1798,7 @@ app.delete('/api/:table/:id', authenticateToken, writeLimiter, async (req, res) 
     if (!/^[\w\-\.]+$/.test(id)) return res.status(400).json({ error: 'ID tidak valid.' });
     const r = req.user?.role;
     const requesterId = req.user?.id;
-    const adminOnlyModels = new Set(['user','mahasiswa','alumni','surveiLulusan','berita','pengumuman','galeriItem','kalenderKegiatan','heroSlide','jobFairEvent','jobFairCompany','campusHiring','mouStakeholder','suratKeputusan','laporanKinerja','anggotaTim','socialMediaItem','konselingConfig','visiMisiConfig','komentarBerita']);
+    const adminOnlyModels = new Set(['user','mahasiswa','alumni','surveiLulusan','berita','pengumuman','galeriItem','kalenderKegiatan','heroSlide','jobFairEvent','jobFairCompany','campusHiring','suratKeputusan','laporanKinerja','anggotaTim','socialMediaItem','konselingConfig','visiMisiConfig','komentarBerita']);
     const ownerModels = new Set(['mitra','lowongan','kontenKarir','pengajuanMagang','tracerStudy']);
     if (adminOnlyModels.has(model) && r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
     if (ownerModels.has(model) && r !== 'ADMIN') {

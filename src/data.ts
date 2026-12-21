@@ -21,7 +21,6 @@ import {
   DokumenAkreditasi,
   KalenderKegiatan,
   LaporanKinerja,
-  MouStakeholder,
   GaleriItem,
   KonselingConfig,
   KonselingInfoItem,
@@ -60,7 +59,6 @@ import {
   syncDokumenAkreditasiToSupabase,
   syncKalenderKegiatanToSupabase,
   syncLaporanKinerjaToSupabase,
-  syncMouStakeholderToSupabase,
   syncGaleriItemToSupabase,
   syncSocialMediaToSupabase,
   syncKomentarBeritaToSupabase,
@@ -268,8 +266,6 @@ export const SEED_KALENDER_KEGIATAN: KalenderKegiatan[] = [];
 
 export const SEED_LAPORAN_KINERJA: LaporanKinerja[] = [];
 
-export const SEED_MOU_STAKEHOLDER: MouStakeholder[] = [];
-
 export const SEED_GALERI_ITEMS: GaleriItem[] = [];
 
 // Helper to safely access database keys
@@ -292,7 +288,6 @@ export type DBKey =
   | 'dokumen_akreditasi'
   | 'kalender_kegiatan'
   | 'laporan_kinerja'
-  | 'mou_stakeholder'
   | 'galeri_items'
   | 'social_media'
   | 'komentar_berita'
@@ -327,7 +322,7 @@ const LEGACY_DUMMY_IDS = new Set<string>([
   'da_fai_01', 'da_fai_02', 'da_fkik_01', 'da_fkik_02', 'da_fkik_03',
   'sk_1', 'sk_2', 'sk_3', 'sk_4', 'sk_5', 'sk_6',
   'kal_1', 'kal_2', 'kal_3', 'lap_1', 'lap_2', 'lap_3',
-  'mou_1', 'mou_2', 'mou_3', 'gal_1', 'gal_2', 'gal_3', 'gal_4',
+  'gal_1', 'gal_2', 'gal_3', 'gal_4',
   'soc_fb', 'soc_ig', 'soc_yt', 'soc_web',
   'ch_1', 'ch_2', 'ch_3', 'ch_4', 'ch_5', 'ch_6', 'ch_7', 'ch_8',
   'jf_1', 'jf_2', 'jf_3', 'jf_4', 'jf_5', 'jf_6', 'jf_7', 'jf_8',
@@ -355,7 +350,6 @@ const DEFAULT_SEEDS = {
   dokumen_akreditasi: SEED_DOKUMEN_AKREDITASI,
   kalender_kegiatan: SEED_KALENDER_KEGIATAN,
   laporan_kinerja: SEED_LAPORAN_KINERJA,
-  mou_stakeholder: SEED_MOU_STAKEHOLDER,
   galeri_items: SEED_GALERI_ITEMS,
   social_media: SEED_SOCIAL_MEDIA,
   infografis_layanan: [],
@@ -759,10 +753,6 @@ export function saveToDB<T>(key: DBKey, data: T[]) {
       } else if (key === 'laporan_kinerja' && Array.isArray(data)) {
         for (const item of data as any[]) {
           await syncLaporanKinerjaToSupabase(item);
-        }
-      } else if (key === 'mou_stakeholder' && Array.isArray(data)) {
-        for (const item of data as any[]) {
-          await syncMouStakeholderToSupabase(item);
         }
       } else if (key === 'galeri_items' && Array.isArray(data)) {
         for (const item of data as any[]) {
@@ -2109,14 +2099,6 @@ export function getLaporanKinerja(): LaporanKinerja[] {
 
 export function saveLaporanKinerja(items: LaporanKinerja[]): void {
   saveToDB('laporan_kinerja', items);
-}
-
-export function getMouStakeholder(): MouStakeholder[] {
-  return getFromDB<MouStakeholder>('mou_stakeholder');
-}
-
-export function saveMouStakeholder(items: MouStakeholder[]): void {
-  saveToDB('mou_stakeholder', items);
 }
 
 export function getGaleriItems(): GaleriItem[] {

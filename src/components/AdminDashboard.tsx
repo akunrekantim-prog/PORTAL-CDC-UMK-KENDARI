@@ -31,7 +31,6 @@ import {
   DokumenAkreditasi,
   KalenderKegiatan,
   LaporanKinerja,
-  MouStakeholder,
   GaleriItem,
   KonselingConfig,
   KonselingInfoItem,
@@ -174,7 +173,7 @@ import {
 import InfografisLayananManager from './admin/InfografisLayananManager';
 import { slugify } from '../utils/shareUtils';
 
-type AdminTab = 'ringkasan' | 'konten' | 'mitra' | 'mahasiswa-alumni' | 'lamaran-mahasiswa' | 'keanggotaan' | 'visi-misi' | 'sk-cdc' | 'kalender' | 'laporan' | 'mou' | 'galeri' | 'media-sosial' | 'komentar' | 'konseling' | 'hero-slider' | 'campus-hiring' | 'job-fair' | 'statistik-beranda' | 'infografis-layanan' | 'akreditasi';
+type AdminTab = 'ringkasan' | 'konten' | 'mitra' | 'mahasiswa-alumni' | 'lamaran-mahasiswa' | 'keanggotaan' | 'visi-misi' | 'sk-cdc' | 'kalender' | 'laporan' | 'galeri' | 'media-sosial' | 'komentar' | 'konseling' | 'hero-slider' | 'campus-hiring' | 'job-fair' | 'statistik-beranda' | 'infografis-layanan' | 'akreditasi';
 
 interface AdminDashboardProps {
   user: UserType;
@@ -508,18 +507,6 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
   const [lapLinkUrl, setLapLinkUrl] = useState('');
   const [lapIsFeatured, setLapIsFeatured] = useState(false);
 
-  // Form states MOU Dengan Stakeholder
-  const [mouItems, setMouItems] = useState<MouStakeholder[]>([]);
-  const [showMouForm, setShowMouForm] = useState(false);
-  const [editMouId, setEditMouId] = useState<string | null>(null);
-  const [mouJudul, setMouJudul] = useState('');
-  const [mouKategori, setMouKategori] = useState('MOU Perusahaan BUMN & Swasta');
-  const [mouDisplayType, setMouDisplayType] = useState<'poster' | 'pdf' | 'link'>('poster');
-  const [mouPosterUrl, setMouPosterUrl] = useState('');
-  const [mouPdfUrl, setMouPdfUrl] = useState('');
-  const [mouLinkUrl, setMouLinkUrl] = useState('');
-  const [mouIsFeatured, setMouIsFeatured] = useState(false);
-
   // Form states Galeri Kegiatan
   const [galeriItems, setGaleriItems] = useState<GaleriItem[]>([]);
   const [komentarList, setKomentarList] = useState<KomentarBerita[]>([]);
@@ -755,7 +742,6 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
     setAkreditasiItems(getFromDB<DokumenAkreditasi>('dokumen_akreditasi'));
     setKalItems(getFromDB<KalenderKegiatan>('kalender_kegiatan'));
     setLapItems(getFromDB<LaporanKinerja>('laporan_kinerja'));
-    setMouItems(getFromDB<MouStakeholder>('mou_stakeholder'));
     setGaleriItems(getFromDB<GaleriItem>('galeri_items'));
     setKomentarList(getKomentarBerita());
     setCdcClubCfg(getCdcClubConfig());
@@ -900,7 +886,6 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
         { id: 'akreditasi', label: 'Dokumen Akreditasi', icon: <Award className="w-4 h-4" /> },
         { id: 'kalender', label: 'Kalender Kegiatan', icon: <Calendar className="w-4 h-4" /> },
         { id: 'laporan', label: 'Laporan Kinerja', icon: <FileText className="w-4 h-4" /> },
-        { id: 'mou', label: 'MOU Stakeholder', icon: <FileText className="w-4 h-4" /> },
         { id: 'galeri', label: 'Galeri Kegiatan', icon: <Film className="w-4 h-4" /> }
       ]
     }
@@ -7986,327 +7971,6 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
               );
             })()}
 
-            {/* =========================================================
-           *  TAB: KELOLA MOU STAKEHOLDER
-           * =======================================================*/}
-            {activeTab === 'mou' && (() => {
-              const openMouFormModal = (item?: MouStakeholder) => {
-                if (item) {
-                  setEditMouId(item.id);
-                  setMouJudul(item.judul);
-                  setMouKategori(item.kategori);
-                  setMouDisplayType(item.displayType || 'poster');
-                  setMouPosterUrl(item.posterUrl || '');
-                  setMouPdfUrl(item.pdfUrl || '');
-                  setMouLinkUrl(item.linkUrl || '');
-                  setMouIsFeatured(!!item.isFeatured);
-                } else {
-                  setEditMouId(null);
-                  setMouJudul('');
-                  setMouKategori('MOU Perusahaan BUMN & Swasta');
-                  setMouDisplayType('poster');
-                  setMouPosterUrl('');
-                  setMouPdfUrl('');
-                  setMouLinkUrl('');
-                  setMouIsFeatured(false);
-                }
-                setShowMouForm(true);
-              };
-
-              const handleSaveMou = (e: React.FormEvent) => {
-                e.preventDefault();
-                if (!mouJudul.trim()) {
-                  triggerToast('error', 'Judul MOU wajib diisi!');
-                  return;
-                }
-
-                let currentList = getFromDB<MouStakeholder>('mou_stakeholder');
-
-                if (mouIsFeatured) {
-                  currentList = currentList.map((i) => ({ ...i, isFeatured: false }));
-                }
-
-                if (editMouId) {
-                  const updatedItem: MouStakeholder = {
-                    id: editMouId,
-                    judul: mouJudul.trim(),
-                    kategori: mouKategori.trim(),
-                    displayType: mouDisplayType,
-                    posterUrl: mouPosterUrl.trim() || undefined,
-                    pdfUrl: mouPdfUrl.trim() || undefined,
-                    linkUrl: mouLinkUrl.trim() || undefined,
-                    isFeatured: mouIsFeatured,
-                    createdAt: new Date().toISOString()
-                  };
-                  currentList = currentList.map((i) => (i.id === editMouId ? updatedItem : i));
-                  triggerToast('success', 'Dokumen MOU berhasil diperbarui!');
-                } else {
-                  const newItem: MouStakeholder = {
-                    id: `mou_${Date.now()}`,
-                    judul: mouJudul.trim(),
-                    kategori: mouKategori.trim(),
-                    displayType: mouDisplayType,
-                    posterUrl: mouPosterUrl.trim() || undefined,
-                    pdfUrl: mouPdfUrl.trim() || undefined,
-                    linkUrl: mouLinkUrl.trim() || undefined,
-                    isFeatured: mouIsFeatured,
-                    createdAt: new Date().toISOString()
-                  };
-                  currentList.unshift(newItem);
-                  triggerToast('success', 'Dokumen MOU baru berhasil ditambahkan!');
-                }
-
-                saveToDB('mou_stakeholder', currentList);
-                setMouItems(currentList);
-                setShowMouForm(false);
-              };
-
-              const handleDeleteMou = (item: MouStakeholder) => {
-                if (window.confirm(`Hapus dokumen MOU "${item.judul}"?`)) {
-                  deleteInDB('mou_stakeholder', item.id);
-                  setMouItems(getFromDB<MouStakeholder>('mou_stakeholder'));
-                  triggerToast('success', 'Dokumen MOU berhasil dihapus!');
-                }
-              };
-
-              const handleSetFeaturedMou = (item: MouStakeholder) => {
-                const currentList = getFromDB<MouStakeholder>('mou_stakeholder').map((i) => ({
-                  ...i,
-                  isFeatured: i.id === item.id
-                }));
-                saveToDB('mou_stakeholder', currentList);
-                setMouItems(currentList);
-                triggerToast('success', `"${item.judul}" dijadikan tampilan featured utama!`);
-              };
-
-              return (
-                <div className="space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                    <div>
-                      <h2 className="text-xl font-bold text-slate-900">Kelola MOU Dengan Stakeholder</h2>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Unggah dokumen MOU & Nota Kesepahaman UMK dengan perusahaan mitra, instansi pemerintah, dan perguruan tinggi.
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => openMouFormModal()}
-                      className="flex items-center gap-2 bg-[#F26522] hover:bg-[#d95316] text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md transition shrink-0"
-                    >
-                      <Plus className="w-4 h-4" /> Tambah MOU Stakeholder
-                    </button>
-                  </div>
-
-                  {/* Form Input / Edit Modal Container */}
-                  {showMouForm && (
-                    <form onSubmit={handleSaveMou} className="bg-white p-6 rounded-2xl border border-slate-200 shadow-md space-y-4 animate-fade-in">
-                      <h3 className="font-bold text-slate-900 text-base border-b border-slate-100 pb-2">
-                        {editMouId ? 'Edit Dokumen MOU Stakeholder' : 'Tambah Dokumen MOU Stakeholder Baru'}
-                      </h3>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="md:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Judul MOU / Perjanjian *</label>
-                          <input
-                            type="text"
-                            required
-                            value={mouJudul}
-                            onChange={(e) => setMouJudul(e.target.value)}
-                            placeholder="Misal: MOU Kerjasama Industri & Rekrutmen UMK dengan PT Pertamina"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#F26522]/20 focus:border-[#F26522]"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Kategori Stakeholder *</label>
-                          <select
-                            value={mouKategori}
-                            onChange={(e) => setMouKategori(e.target.value)}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#F26522]/20 focus:border-[#F26522]"
-                          >
-                            <option value="MOU Perusahaan BUMN & Swasta">MOU Perusahaan BUMN & Swasta</option>
-                            <option value="MOU Instansi Pemerintah">MOU Instansi Pemerintah</option>
-                            <option value="MOU Perguruan Tinggi & Akademi">MOU Perguruan Tinggi & Akademi</option>
-                            <option value="MOU Organisasi & Yayasan">MOU Organisasi & Yayasan</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Pilihan Mode Tampilan Halaman *</label>
-                          <div className="flex items-center gap-4 pt-1">
-                            <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
-                              <input
-                                type="radio"
-                                name="mouDisplayType"
-                                value="poster"
-                                checked={mouDisplayType === 'poster'}
-                                onChange={() => setMouDisplayType('poster')}
-                                className="text-[#F26522] focus:ring-[#F26522]"
-                              />
-                              Upload Poster / Gambar (JPG/PNG)
-                            </label>
-                            <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
-                              <input
-                                type="radio"
-                                name="mouDisplayType"
-                                value="pdf"
-                                checked={mouDisplayType === 'pdf'}
-                                onChange={() => setMouDisplayType('pdf')}
-                                className="text-[#F26522] focus:ring-[#F26522]"
-                              />
-                              Upload File PDF (Preview Scrollable)
-                            </label>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Conditional Input based on displayType */}
-                      {mouDisplayType === 'poster' ? (
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                          <label className="block text-xs font-bold text-slate-700">Upload Poster / File Gambar MOU *</label>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                const reader = new FileReader();
-                                reader.onloadend = () => setMouPosterUrl(reader.result as string);
-                                reader.readAsDataURL(file);
-                              }
-                            }}
-                            className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#F26522] file:text-white hover:file:bg-[#d95316] cursor-pointer"
-                          />
-                          {mouPosterUrl && (
-                            <div className="mt-2 text-xs font-bold text-emerald-600 flex items-center gap-1.5">
-                              <Check className="w-4 h-4" /> Poster Gambar berhasil dipilih!
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                          <label className="block text-xs font-bold text-slate-700">Upload File PDF MOU *</label>
-                          <input
-                            type="file"
-                            accept="application/pdf"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                const reader = new FileReader();
-                                reader.onloadend = () => setMouPdfUrl(reader.result as string);
-                                reader.readAsDataURL(file);
-                              }
-                            }}
-                            className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#F26522] file:text-white hover:file:bg-[#d95316] cursor-pointer"
-                          />
-                          {mouPdfUrl && (
-                            <div className="mt-2 text-xs font-bold text-emerald-600 flex items-center gap-1.5">
-                              <Check className="w-4 h-4" /> Berkas PDF berhasil diunggah!
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Featured Checkbox */}
-                      <div className="pt-2">
-                        <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
-                          <input
-                            type="checkbox"
-                            checked={mouIsFeatured}
-                            onChange={(e) => setMouIsFeatured(e.target.checked)}
-                            className="rounded text-[#F26522] focus:ring-[#F26522]"
-                          />
-                          Jadikan Dokumen Utama (Tampil Pertama di Viewer Halaman MOU Stakeholder)
-                        </label>
-                      </div>
-
-                      <div className="flex items-center gap-3 pt-3">
-                        <button
-                          type="submit"
-                          className="bg-[#F26522] hover:bg-[#d95316] text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow-md transition"
-                        >
-                          Simpan Dokumen MOU
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowMouForm(false)}
-                          className="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {/* Table of MOU Items */}
-                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div className="grid grid-cols-12 gap-2 px-5 py-3.5 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                      <div className="col-span-5">Judul Dokumen MOU</div>
-                      <div className="col-span-3">Kategori</div>
-                      <div className="col-span-1">Mode Tampilan</div>
-                      <div className="col-span-3 text-right">Aksi</div>
-                    </div>
-
-                    {mouItems.length === 0 ? (
-                      <div className="p-10 text-center text-slate-400 font-medium">
-                        Belum ada dokumen MOU Dengan Stakeholder yang diunggah.
-                      </div>
-                    ) : (
-                      mouItems.map((item) => (
-                        <div key={item.id} className="grid grid-cols-12 gap-2 px-5 py-4 border-t border-slate-100 items-center hover:bg-slate-50/60 transition">
-                          <div className="col-span-5 min-w-0">
-                            <div className="font-bold text-slate-900 text-sm truncate flex items-center gap-2">
-                              {item.judul}
-                              {item.isFeatured && (
-                                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-black rounded-full shrink-0 uppercase tracking-wider">
-                                  Featured
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="col-span-3 text-xs font-semibold text-slate-600 truncate">
-                            {item.kategori}
-                          </div>
-
-                          <div className="col-span-1">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${item.displayType === 'poster' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}`}>
-                              {item.displayType === 'poster' ? 'Poster' : 'PDF'}
-                            </span>
-                          </div>
-
-                          <div className="col-span-3 flex items-center justify-end gap-2">
-                            {!item.isFeatured && (
-                              <button
-                                onClick={() => handleSetFeaturedMou(item)}
-                                className="text-xs text-emerald-600 hover:text-emerald-800 font-bold px-2 py-1 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition"
-                                title="Set sebagai Featured Preview Utama"
-                              >
-                                Featured
-                              </button>
-                            )}
-                            <button
-                              onClick={() => openMouFormModal(item)}
-                              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition"
-                              title="Edit"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteMou(item)}
-                              className="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition"
-                              title="Hapus"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-
             {/* ============== MANAJEMEN GALERI KEGIATAN ============== */}
             {activeTab === 'galeri' && (() => {
               const openGalFormModal = (item?: GaleriItem) => {
@@ -8798,7 +8462,6 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                             <option value="layanan-magang">Layanan Magang &amp; Kerja</option>
                             <option value="konseling">Bimbingan &amp; Konseling Karir</option>
                             <option value="campus-hiring">Campus Hiring</option>
-                            <option value="mou">MoU &amp; Kerjasama</option>
                             <option value="custom">Link Eksternal Kustom (URL HTTP/HTTPS)</option>
                           </select>
                         </div>
@@ -10893,7 +10556,6 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                   { id: 'sk-cdc', group: 'Dokumen Resmi', label: 'Surat Keputusan (SK) CDC UMK', icon: FileText, action: () => { setActiveTab('sk-cdc'); setIsCmdPaletteOpen(false); } },
                   { id: 'kalender', group: 'Dokumen Resmi', label: 'Kalender Kegiatan CDC UMK', icon: CalendarDays, action: () => { setActiveTab('kalender'); setIsCmdPaletteOpen(false); } },
                   { id: 'laporan', group: 'Dokumen Resmi', label: 'Laporan Kinerja & Tracer Study', icon: TrendingUp, action: () => { setActiveTab('laporan'); setIsCmdPaletteOpen(false); } },
-                  { id: 'mou', group: 'Kerjasama', label: 'MOU & Kerja Sama Stakeholder', icon: HeartHandshake, action: () => { setActiveTab('mou'); setIsCmdPaletteOpen(false); } },
                   { id: 'komentar', group: 'Interaksi Publik', label: 'Moderasi Komentar & Diskusi Berita', icon: MessageSquare, badge: pendingKomentarCount > 0 ? `${pendingKomentarCount} Baru` : undefined, action: () => { setActiveTab('komentar'); setIsCmdPaletteOpen(false); } },
                   { id: 'media-sosial', group: 'Interaksi Publik', label: 'Pengaturan Link & Widget Media Sosial', icon: Globe, action: () => { setActiveTab('media-sosial'); setIsCmdPaletteOpen(false); } },
                   { id: 'infografis-event', group: 'Konten Karir', label: 'Infografis Event Pengembangan Karir (Slider Layanan)', icon: Layers, action: () => { setActiveTab('konten'); setSelectedCategory('event'); setEventSubView('infografis'); setIsCmdPaletteOpen(false); } },

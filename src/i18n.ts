@@ -17,7 +17,6 @@ const TRANSLATIONS: Record<Language, Record<string, string>> = {
     'nav.skcdc': 'Surat Keputusan CDC',
     'nav.kalender': 'Kalender Kegiatan',
     'nav.laporan': 'Laporan Kinerja & Tracer Study',
-    'nav.mou': 'MOU Dengan Stakeholder',
     'nav.galeri': 'Galeri',
     'nav.layanan': 'Layanan',
     'nav.berita': 'Berita & Artikel',
@@ -142,7 +141,6 @@ const TRANSLATIONS: Record<Language, Record<string, string>> = {
     'nav.skcdc': 'CDC Decree',
     'nav.kalender': 'Event Calendar',
     'nav.laporan': 'Performance & Tracer Report',
-    'nav.mou': 'Stakeholder MoU',
     'nav.galeri': 'Gallery',
     'nav.layanan': 'Services',
     'nav.berita': 'News & Articles',
@@ -301,11 +299,9 @@ const NARRATIVE_TRANSLATIONS: Record<string, string> = {
   'Status': 'Status',
   'Poster & Pamflet': 'Poster & Pamphlet',
 
-  // Surat Keputusan & MoU
+  // Surat Keputusan
   'Surat Keputusan (SK) CDC UM Kendari': 'CDC UM Kendari Decree (SK)',
   'Dokumen Resmi Pendirian & Pengangkatan Pengurus UPT Pusat Pengembangan Karir UM Kendari': 'Official Decree on Establishment & Management of UM Kendari Career Development Center',
-  'MOU & Kerja Sama Stakeholder': 'MoU & Stakeholder Partnership',
-  'Daftar Kemitraan Strategis Dunia Usaha, Dunia Industri (DUDI) dan Instansi Pemerintah': 'List of Strategic Partnerships with Businesses, Industries, and Government Agencies',
   'Laporan Kinerja & Tracer Study': 'Performance Report & Tracer Study',
   'Dokumen Laporan Kinerja Tahunan & Hasil Penelusuran Lulusan UMK': 'Annual Performance Report & Graduate Tracer Study Findings',
   'Kalender Kegiatan CDC': 'CDC Event Calendar',

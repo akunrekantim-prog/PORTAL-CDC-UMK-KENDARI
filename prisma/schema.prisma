@@ -545,19 +545,6 @@ model CampusHiring {
   @@map("campus_hirings")
 }
 
-model MouStakeholder {
-  id            String    @id @default(uuid())
-  namaInstansi  String
-  logoUrl       String?
-  jenisMou      String?
-  tanggalMou    DateTime?
-  berlakuHingga DateTime?
-  status        String    @default("aktif")
-  createdAt     DateTime  @default(now())
-
-  @@map("mou_stakeholders")
-}
-
 model SuratKeputusan {
   id        String   @id @default(uuid())
   nomor     String

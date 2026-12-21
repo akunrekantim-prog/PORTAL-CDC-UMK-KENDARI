@@ -200,15 +200,6 @@ function normalizeRecord(entity: string, row: any): any {
       } catch { /* abaikan */ }
     }
   }
-  // Normalisasi MouStakeholder: DB pakai namaInstansi/jenisMou, frontend pakai judul/kategori
-  if (entity === 'mou_stakeholder' || entity === 'mou_stakeholders') {
-    if (!out.judul && out.namaInstansi)   out.judul    = out.namaInstansi;
-    if (!out.namaInstansi && out.judul)   out.namaInstansi = out.judul;
-    if (!out.kategori && out.jenisMou)    out.kategori = out.jenisMou;
-    if (!out.jenisMou && out.kategori)    out.jenisMou = out.kategori;
-    if (!out.displayType) out.displayType = 'poster';
-    if (out.logoUrl && !out.posterUrl)    out.posterUrl = out.logoUrl;
-  }
   // Normalisasi Komentar Berita: DB pakai konten/beritaId, frontend pakai komentar/beritaSlug/beritaJudul
   if (entity === 'komentar_berita' || entity === 'komentar_beritas') {
     if (!out.komentar && out.konten) out.komentar = out.konten;
@@ -738,10 +729,6 @@ export async function syncKalenderKegiatanToSupabase(k: any): Promise<any> {
 
 export async function syncLaporanKinerjaToSupabase(l: any): Promise<any> {
   return sendSyncRequest('laporan_kinerja', l);
-}
-
-export async function syncMouStakeholderToSupabase(m: any): Promise<any> {
-  return sendSyncRequest('mou_stakeholder', m);
 }
 
 export async function syncGaleriItemToSupabase(g: any): Promise<any> {

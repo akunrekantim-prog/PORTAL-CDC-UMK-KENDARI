@@ -427,19 +427,6 @@ export interface LaporanKinerja {
   updatedAt?: string;
 }
 
-export interface MouStakeholder {
-  id: string;
-  judul: string;
-  kategori: string;
-  displayType: 'poster' | 'pdf' | 'link'; // Tampilan Poster Gambar, PDF, atau Link
-  posterUrl?: string;
-  pdfUrl?: string;
-  linkUrl?: string;
-  isFeatured?: boolean;
-  createdAt: string;
-  updatedAt?: string;
-}
-
 export interface DokumenAkreditasi {
   id: string;
   fakultas: string;

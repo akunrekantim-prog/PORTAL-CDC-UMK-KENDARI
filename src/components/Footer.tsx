@@ -169,7 +169,6 @@ export const Footer: React.FC<FooterProps> = ({
         { label: 'Surat Keputusan (SK) CDC', tab: 'sk-cdc' },
         { label: 'Kalender Kegiatan Karir', tab: 'kalender' },
         { label: 'Laporan Kinerja CDC', tab: 'laporan' },
-        { label: 'MOU Stakeholder & Mitra', tab: 'mou' },
         { label: 'Galeri & Dokumentasi', tab: 'galeri' }
       ]
     },

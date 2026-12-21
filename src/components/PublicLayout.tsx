@@ -33,7 +33,6 @@ import SuratKeputusanView from './layanan/SuratKeputusanView';
 import DokumenAkreditasiView from './layanan/DokumenAkreditasiView';
 import KalenderKegiatanView from './layanan/KalenderKegiatanView';
 import LaporanKinerjaView from './layanan/LaporanKinerjaView';
-import MouStakeholderView from './layanan/MouStakeholderView';
 import GaleriView from './layanan/GaleriView';
 import Keanggotaan from './layanan/Keanggotaan';
 import LayananContainer from './layanan/LayananContainer';
@@ -2160,9 +2159,6 @@ export default function PublicLayout({
 
         {/* ─── LAPORAN KINERJA & TRACER STUDY TAB ─────────────────── */}
         {currentTab === 'laporan' && <LaporanKinerjaView setTab={setTab} />}
-
-        {/* ─── MOU DENGAN STAKEHOLDER TAB ──────────────────────────── */}
-        {currentTab === 'mou' && <MouStakeholderView setTab={setTab} />}
 
         {/* ─── GALERI KEGIATAN CDC TAB ────────────────────────────── */}
         {currentTab === 'galeri' && <GaleriView setTab={setTab} />}
