@@ -27,6 +27,7 @@ export interface ShareContentOptions {
   scope?: string;
   author?: string;
   summary?: string;
+  formats?: string[];
 }
 
 /**
@@ -166,13 +167,16 @@ export function generateShareCaption(options: ShareContentOptions): string {
   if (options.type === 'dokumen') {
     const descRaw = stripHtmlTags(options.summary || options.deskripsi, title);
     const descStr = descRaw ? `\n\nKeterangan Dokumen:\n"${descRaw.slice(0, 180).replace(/\.*$/, '')}..."` : '';
+    const formatsStr = options.formats && options.formats.length > 0
+      ? `\nFormat Tersedia: ${options.formats.join(' & ')}`
+      : '';
 
     return (
       `LAYANAN & DOKUMEN RESMI CDC UMK\n\n` +
-      `Publikasi: ${title}${descStr}\n\n` +
+      `Publikasi: ${title}${formatsStr}${descStr}\n\n` +
       `Akses & unduh berkas dokumen resmi selengkapnya:\n` +
       `👉 ${targetUrl}\n\n` +
-      `#DokumenResmi #TracerStudy #CDCUMKendari #UMKendari`
+      `#DokumenResmi #PKM #CDCUMKendari #UMKendari`
     );
   }
 

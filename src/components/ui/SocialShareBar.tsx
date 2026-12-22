@@ -52,6 +52,7 @@ interface SocialShareBarProps {
   tahun?: string;
   scope?: string;
   summary?: string;
+  formats?: string[];
 }
 
 export function WhatsAppWaIcon({ className = "w-5 h-5" }: { className?: string }) {
@@ -84,7 +85,8 @@ export default function SocialShareBar({
   peringkat,
   tahun,
   scope,
-  summary
+  summary,
+  formats
 }: SocialShareBarProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -107,7 +109,8 @@ export default function SocialShareBar({
     peringkat,
     tahun,
     scope,
-    summary
+    summary,
+    formats
   });
 
   const showToast = (msg: string) => {

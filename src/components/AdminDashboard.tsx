@@ -178,7 +178,7 @@ import {
 import InfografisLayananManager from './admin/InfografisLayananManager';
 import { slugify } from '../utils/shareUtils';
 
-type AdminTab = 'ringkasan' | 'konten' | 'mitra' | 'mahasiswa-alumni' | 'lamaran-mahasiswa' | 'keanggotaan' | 'visi-misi' | 'sk-cdc' | 'kalender' | 'laporan' | 'laporan-prodi' | 'hibah-mahasiswa' | 'laporan-tracer-prodi' | 'laporan-survei-prodi' | 'panduan-hibah' | 'proposal-pkm' | 'proposal-ppk-ormawa' | 'galeri' | 'media-sosial' | 'komentar' | 'konseling' | 'hero-slider' | 'campus-hiring' | 'job-fair' | 'statistik-beranda' | 'infografis-layanan' | 'akreditasi';
+type AdminTab = 'ringkasan' | 'konten' | 'mitra' | 'mahasiswa-alumni' | 'lamaran-mahasiswa' | 'keanggotaan' | 'visi-misi' | 'sk-cdc' | 'kalender' | 'laporan' | 'laporan-prodi' | 'hibah-mahasiswa' | 'laporan-tracer-prodi' | 'laporan-survei-prodi' | 'panduan-pkm' | 'panduan-hibah' | 'proposal-pkm' | 'proposal-ppk-ormawa' | 'galeri' | 'media-sosial' | 'komentar' | 'konseling' | 'hero-slider' | 'campus-hiring' | 'job-fair' | 'statistik-beranda' | 'infografis-layanan' | 'akreditasi';
 
 interface AdminDashboardProps {
   user: UserType;
@@ -913,6 +913,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       items: [
         { id: 'laporan-tracer-prodi', label: 'Laporan Tracer Study Prodi', icon: <TrendingUp className="w-4 h-4" /> },
         { id: 'laporan-survei-prodi', label: 'Laporan Survei Pengguna Prodi', icon: <ClipboardCheck className="w-4 h-4" /> },
+        { id: 'panduan-pkm', label: 'Panduan PKM (PDF & Word)', icon: <FileText className="w-4 h-4" /> },
         { id: 'panduan-hibah', label: 'Panduan Hibah Karya Ilmiah', icon: <BookOpen className="w-4 h-4" /> },
         { id: 'proposal-pkm', label: 'Proposal PKM Lolos Didanai', icon: <Award className="w-4 h-4" /> },
         { id: 'proposal-ppk-ormawa', label: 'Proposal PPK Ormawa Lolos', icon: <Users className="w-4 h-4" /> }
@@ -8121,6 +8122,10 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
               <DokumenHibahManager onNotify={triggerToast} onReloadData={onReloadData} />
             )}
 
+            {activeTab === 'panduan-pkm' && (
+              <DokumenHibahManager fixedMode="panduan_pkm" onNotify={triggerToast} onReloadData={onReloadData} />
+            )}
+
             {activeTab === 'panduan-hibah' && (
               <DokumenHibahManager fixedMode="panduan_hibah" onNotify={triggerToast} onReloadData={onReloadData} />
             )}
@@ -10720,6 +10725,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                   { id: 'laporan', group: 'Dokumen Resmi', label: 'Laporan Kinerja & Tracer Study', icon: TrendingUp, action: () => { setActiveTab('laporan'); setIsCmdPaletteOpen(false); } },
                   { id: 'laporan-tracer-prodi', group: 'Tracer & Hibah', label: 'Laporan Tracer Study Tiap Prodi', icon: TrendingUp, action: () => { setActiveTab('laporan-tracer-prodi'); setIsCmdPaletteOpen(false); } },
                   { id: 'laporan-survei-prodi', group: 'Tracer & Hibah', label: 'Laporan Survei Kepuasan Pengguna Tiap Prodi', icon: ClipboardCheck, action: () => { setActiveTab('laporan-survei-prodi'); setIsCmdPaletteOpen(false); } },
+                  { id: 'panduan-pkm', group: 'Tracer & Hibah', label: 'Panduan PKM (PDF & Word)', icon: FileText, action: () => { setActiveTab('panduan-pkm'); setIsCmdPaletteOpen(false); } },
                   { id: 'panduan-hibah', group: 'Tracer & Hibah', label: 'Panduan Hibah Karya Ilmiah Mahasiswa', icon: BookOpen, action: () => { setActiveTab('panduan-hibah'); setIsCmdPaletteOpen(false); } },
                   { id: 'proposal-pkm', group: 'Tracer & Hibah', label: 'Proposal PKM Lolos Didanai', icon: Award, action: () => { setActiveTab('proposal-pkm'); setIsCmdPaletteOpen(false); } },
                   { id: 'proposal-ppk-ormawa', group: 'Tracer & Hibah', label: 'Proposal PPK Ormawa Lolos Didanai', icon: Users, action: () => { setActiveTab('proposal-ppk-ormawa'); setIsCmdPaletteOpen(false); } },

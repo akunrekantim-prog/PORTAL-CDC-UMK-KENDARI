@@ -284,8 +284,12 @@ function partitionLaporanRows(rows) {
         pendanaan: meta.pendanaan,
         ringkasan: meta.ringkasan,
         tipe,
-        pdfUrl: tipe === 'pdf' ? (row.fileUrl || undefined) : undefined,
-        linkUrl: tipe === 'link' ? (row.fileUrl || undefined) : undefined,
+        pdfUrl: meta.pdfUrl || (tipe === 'pdf' ? (row.fileUrl || undefined) : undefined),
+        pdfFileName: meta.pdfFileName || undefined,
+        linkUrl: meta.linkUrl || (tipe === 'link' ? (row.fileUrl || undefined) : undefined),
+        wordTipe: meta.wordTipe || (meta.wordUrl ? (String(meta.wordUrl).startsWith('http') ? 'link' : 'file') : undefined),
+        wordUrl: meta.wordUrl || undefined,
+        wordFileName: meta.wordFileName || undefined,
         isFeatured: !!meta.isFeatured,
         createdAt: row.createdAt,
         updatedAt: meta.updatedAt || row.createdAt
@@ -1236,7 +1240,22 @@ const FIELD_RULES = {
     if (!v || v === '') return null;
     const s = String(v);
     if (s.startsWith('data:application/pdf')) {
-      return s.slice(0, 1_500_000);
+      return s.slice(0, 5_000_000);
+    }
+    return s.slice(0, 4096);
+  },
+  docurl: (v) => {
+    if (!v || v === '') return null;
+    const s = String(v);
+    if (
+      s.startsWith('data:application/pdf') ||
+      s.startsWith('data:application/msword') ||
+      s.startsWith('data:application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    ) {
+      return s.slice(0, 5_000_000);
+    }
+    if (s.startsWith('data:')) {
+      return null;
     }
     return s.slice(0, 4096);
   },
@@ -1899,7 +1918,10 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
 
     if (entity === 'laporan_prodi' || entity === 'laporan_prodis') {
       if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
-      const lpId = payload.id || `lp_${Date.now().toString(36)}`;
+      const rawId = String(payload.id || '').trim();
+      const lpId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId)
+        ? rawId
+        : crypto.randomUUID();
       const jenisLaporan = cleanStr(payload.jenisLaporan || 'tracer_study', 50);
       const tahunNum = Number.parseInt(String(payload.tahun || new Date().getFullYear()), 10) || new Date().getFullYear();
       const fileUrl = FIELD_RULES.pdfurl(payload.pdfUrl || payload.linkUrl) || null;
@@ -1935,10 +1957,16 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
 
     if (entity === 'dokumen_hibah' || entity === 'dokumen_hibahs') {
       if (r !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
-      const dhId = payload.id || `dh_${Date.now().toString(36)}`;
+      const rawId = String(payload.id || '').trim();
+      const dhId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId)
+        ? rawId
+        : crypto.randomUUID();
       const jenisProgram = cleanStr(payload.jenisProgram || 'panduan_hibah', 50);
       const tahunNum = Number.parseInt(String(payload.tahun || new Date().getFullYear()), 10) || new Date().getFullYear();
-      const fileUrl = FIELD_RULES.pdfurl(payload.pdfUrl || payload.linkUrl) || null;
+      const pdfUrlVal = FIELD_RULES.pdfurl(payload.pdfUrl) || null;
+      const linkUrlVal = cleanStr(payload.linkUrl, 4096) || null;
+      const wordUrlVal = FIELD_RULES.docurl(payload.wordUrl) || null;
+      const primaryUrl = pdfUrlVal || linkUrlVal || wordUrlVal || null;
       const meta = {
         jenisProgram,
         skema: cleanStr(payload.skema, 200) || undefined,
@@ -1950,7 +1978,13 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
         pembimbing: cleanStr(payload.pembimbing, 200) || undefined,
         pendanaan: cleanStr(payload.pendanaan, 300) || undefined,
         ringkasan: cleanStr(payload.ringkasan, 4000) || undefined,
-        tipe: cleanStr(payload.tipe || 'pdf', 20),
+        tipe: cleanStr(payload.tipe || (pdfUrlVal ? 'pdf' : 'link'), 20),
+        pdfUrl: pdfUrlVal || undefined,
+        pdfFileName: cleanStr(payload.pdfFileName, 255) || undefined,
+        linkUrl: linkUrlVal || undefined,
+        wordTipe: payload.wordTipe ? cleanStr(payload.wordTipe, 20) : (wordUrlVal ? (wordUrlVal.startsWith('http') ? 'link' : 'file') : undefined),
+        wordUrl: wordUrlVal || undefined,
+        wordFileName: cleanStr(payload.wordFileName, 255) || undefined,
         isFeatured: !!payload.isFeatured,
         updatedAt: new Date().toISOString()
       };
@@ -1958,7 +1992,7 @@ app.post('/api/sync/:entity', authenticateToken, writeLimiter, async (req, res) 
         judul: cleanStr(payload.judul, 300) || 'Dokumen Hibah',
         tahun: tahunNum,
         periode: `__DH__:${jenisProgram}`,
-        fileUrl,
+        fileUrl: primaryUrl,
         deskripsi: JSON.stringify(meta)
       };
       const result = await prisma.laporanKinerja.upsert({
@@ -2122,6 +2156,50 @@ app.post('/api/upload', authenticateToken, writeLimiter,
     }
   }
 );
+const detectDocumentExt = (b, rawName = '') => {
+  if (b.length < 8) return null;
+  // PDF: %PDF-
+  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d) return 'pdf';
+  // DOC (OLE2 Compound Binary): D0 CF 11 E0 A1 B1 1A E1
+  if (b.slice(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))) return 'doc';
+  // DOCX (ZIP OOXML): PK\x03\x04
+  if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) {
+    if (String(rawName).toLowerCase().endsWith('.docx')) return 'docx';
+  }
+  return null;
+};
+
+app.post('/api/upload-document', authenticateToken, writeLimiter,
+  express.raw({
+    type: [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/octet-stream'
+    ],
+    limit: '15mb'
+  }),
+  async (req, res) => {
+    try {
+      if (req.user?.role !== 'ADMIN') return res.status(403).json({ error: 'Akses ditolak. Hanya administrator.' });
+      const buf = req.body;
+      if (!Buffer.isBuffer(buf) || buf.length === 0) return res.status(400).json({ error: 'File dokumen kosong.' });
+      const origName = path.basename(String(req.query.filename || 'dokumen')).replace(/[^\w.\- ()]/g, '_').slice(0, 180);
+      const ext = detectDocumentExt(buf, origName);
+      if (!ext) return res.status(400).json({ error: 'Format tidak didukung. Unggah file PDF (.pdf) atau Word (.doc/.docx).' });
+      const dir = path.join(uploadsDir, 'dokumen');
+      await fs.promises.mkdir(dir, { recursive: true });
+      const name = `${Date.now()}_${crypto.randomBytes(5).toString('hex')}.${ext}`;
+      await fs.promises.writeFile(path.join(dir, name), buf);
+      const safeDownloadName = origName.toLowerCase().endsWith(`.${ext}`) ? origName : `${origName}.${ext}`;
+      res.json({ success: true, url: `/uploads/dokumen/${name}`, fileName: safeDownloadName, ext });
+    } catch (err) {
+      console.error('[Document Upload Error]:', err);
+      res.status(500).json({ error: 'Gagal menyimpan file dokumen.' });
+    }
+  }
+);
+
 app.use('/uploads', express.static(uploadsDir, { maxAge: '7d', index: false, setHeaders: (r) => r.setHeader('X-Content-Type-Options', 'nosniff') }));
 
 app.use(express.static(distDir));

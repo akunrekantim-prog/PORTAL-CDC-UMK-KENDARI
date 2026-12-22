@@ -206,6 +206,9 @@ function normalizeRecord(entity: string, row: any): any {
   if (entity === 'dokumen_hibah' || entity === 'dokumen_hibahs') {
     if (!out.tipe) out.tipe = out.linkUrl && !out.pdfUrl ? 'link' : 'pdf';
     if (!out.tahun) out.tahun = '2025';
+    if (out.wordUrl && !out.wordTipe) {
+      out.wordTipe = String(out.wordUrl).startsWith('http') ? 'link' : 'file';
+    }
   }
   // Normalisasi KalenderKegiatan: DB simpan tanggalMulai, frontend butuh posterUrl/pdfUrl/displayType
   // Jika frontend menyimpan url gambar/pdf di `warna` (workaround lama), ekstrak kembali
@@ -573,11 +576,20 @@ export async function fetchInitialDatabaseFromSupabase(): Promise<Record<string,
   }
 }
 
+function isLocalDevToken(token: string | null): boolean {
+  return !import.meta.env.PROD && !!token && /^(demo|admin|auth)_token_/.test(token);
+}
+
 async function sendSyncRequest(entity: string, payload: any): Promise<any> {
-  const headers = authHeaders();
-  if (!headers.Authorization) {
+  const token = getAuthToken();
+  if (!token) {
     throw new Error('Belum login. Silakan login ulang agar data tersimpan ke Supabase.');
   }
+  if (isLocalDevToken(token)) {
+    console.info(`ℹ️ [Local Dev Mode] ${entity} disimpan di penyimpanan lokal browser (tanpa server backend).`);
+    return { ...payload, _localOnly: true };
+  }
+  const headers = authHeaders();
   const response = await fetch(`${API_BASE_URL}/sync/${entity}`, {
     method: 'POST',
     credentials: 'include',
@@ -637,6 +649,12 @@ export async function deleteFromSupabase(table: string, id: string): Promise<boo
     } catch (e) {
       console.warn('[Direct Supabase Delete] exception komentar:', e);
     }
+  }
+
+  const token = getAuthToken();
+  if (isLocalDevToken(token)) {
+    console.info(`ℹ️ [Local Dev Mode] Hapus ${table}/${id} di penyimpanan lokal browser.`);
+    return true;
   }
 
   const headers = authHeaders();
@@ -773,6 +791,45 @@ export async function syncLaporanProdiToSupabase(lp: any): Promise<any> {
 
 export async function syncDokumenHibahToSupabase(dh: any): Promise<any> {
   return sendSyncRequest('dokumen_hibah', dh);
+}
+
+/**
+ * Unggah file dokumen (PDF / Word .doc/.docx) ke backend `/api/upload-document`.
+ * Mengembalikan `{ url, fileName }` bila backend aktif, atau `null` bila mode lokal dev / server tidak tersedia
+ * sehingga pemanggil dapat melakukan fallback Data URL dengan aman.
+ */
+export async function uploadDocumentFile(file: File): Promise<{ url: string; fileName: string } | null> {
+  const token = getAuthToken();
+  if (!token || isLocalDevToken(token)) return null;
+  try {
+    const response = await fetch(`${API_BASE_URL}/upload-document?filename=${encodeURIComponent(file.name)}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': file.type || 'application/octet-stream',
+      },
+      body: file,
+    });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      if (response.status >= 400 && response.status < 500 && errData?.error) {
+        throw new Error(errData.error);
+      }
+      return null;
+    }
+    const data = await response.json();
+    if (data?.success && data?.url) {
+      return { url: data.url, fileName: data.fileName || file.name };
+    }
+    return null;
+  } catch (err: any) {
+    if (err?.message && /Format tidak didukung|File dokumen kosong|Akses ditolak/i.test(err.message)) {
+      throw err;
+    }
+    console.warn('[uploadDocumentFile] Fallback ke penyimpanan lokal Data URL:', err?.message || err);
+    return null;
+  }
 }
 
 export async function syncSuratKeputusanToSupabase(sk: any): Promise<any> {

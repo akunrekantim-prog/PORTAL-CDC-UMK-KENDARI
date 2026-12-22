@@ -22,10 +22,15 @@ import {
   Check,
   ExternalLink,
   Eye,
-  Download
+  Download,
+  FileText,
+  Loader2,
+  Share2
 } from 'lucide-react';
 import { DokumenHibah, JenisProgramHibah } from '../../types';
 import { getFromDB, saveToDB, deleteInDB, FAKULTAS_LIST, PRODI_MAP } from '../../data';
+import { uploadDocumentFile } from '../../services/dbService';
+import { shareToWhatsApp } from '../../utils/shareUtils';
 
 interface DokumenHibahManagerProps {
   fixedMode?: JenisProgramHibah;
@@ -40,6 +45,20 @@ const SKEMA_PRESETS: Record<JenisProgramHibah, string[]> = {
     'Pedoman P2MW',
     'Hibah Karya Ilmiah Internal',
     'Panduan Umum Simbelmawa'
+  ],
+  panduan_pkm: [
+    'Pedoman Umum PKM',
+    'Panduan PKM-RE',
+    'Panduan PKM-RSH',
+    'Panduan PKM-K',
+    'Panduan PKM-PM',
+    'Panduan PKM-PI',
+    'Panduan PKM-KC',
+    'Panduan PKM-KI',
+    'Panduan PKM-VGK',
+    'Panduan PKM-GFT',
+    'Panduan PKM-AI',
+    'Template Proposal PKM'
   ],
   proposal_pkm: [
     'PKM-RE',
@@ -80,6 +99,13 @@ const PROGRAM_META: Record<
     addLabel: 'Tambah Panduan Hibah',
     judulPlaceholder: 'misal: Buku Panduan PKM Tahun 2025 Kemdiktisaintek',
     skemaPlaceholder: 'misal: Pedoman PKM, Pedoman PPK Ormawa, Hibah Internal...'
+  },
+  panduan_pkm: {
+    heading: 'Panduan PKM (PDF & Word)',
+    subtitle: 'Unggah dan kelola dokumen Panduan PKM dalam dua format sekaligus: PDF (.pdf) dan Microsoft Word (.doc/.docx).',
+    addLabel: 'Tambah Panduan PKM',
+    judulPlaceholder: 'misal: Panduan PKM Tahun 2026 Kemdiktisaintek',
+    skemaPlaceholder: 'misal: Pedoman Umum PKM, Panduan PKM-RE, Template Proposal...'
   },
   proposal_pkm: {
     heading: 'Proposal PKM Lolos Didanai',
@@ -124,7 +150,13 @@ export default function DokumenHibahManager({
   const [ringkasan, setRingkasan] = useState('');
   const [tipe, setTipe] = useState<'pdf' | 'link'>('pdf');
   const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfFileName, setPdfFileName] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [wordTipe, setWordTipe] = useState<'file' | 'link'>('file');
+  const [wordUrl, setWordUrl] = useState('');
+  const [wordFileName, setWordFileName] = useState('');
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+  const [isUploadingWord, setIsUploadingWord] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
 
   const reload = useCallback(() => {
@@ -163,6 +195,7 @@ export default function DokumenHibahManager({
   const counts = useMemo(
     () => ({
       panduan_hibah: items.filter((i) => i.jenisProgram === 'panduan_hibah').length,
+      panduan_pkm: items.filter((i) => i.jenisProgram === 'panduan_pkm').length,
       proposal_pkm: items.filter((i) => i.jenisProgram === 'proposal_pkm').length,
       proposal_ppk_ormawa: items.filter((i) => i.jenisProgram === 'proposal_ppk_ormawa').length
     }),
@@ -201,7 +234,11 @@ export default function DokumenHibahManager({
       setRingkasan(item.ringkasan || '');
       setTipe(item.tipe || 'pdf');
       setPdfUrl(item.pdfUrl || '');
+      setPdfFileName(item.pdfFileName || '');
       setLinkUrl(item.linkUrl || '');
+      setWordTipe(item.wordTipe || (item.wordUrl && /^https?:\/\//i.test(item.wordUrl) ? 'link' : 'file'));
+      setWordUrl(item.wordUrl || '');
+      setWordFileName(item.wordFileName || '');
       setIsFeatured(!!item.isFeatured);
     } else {
       setEditId(null);
@@ -214,31 +251,92 @@ export default function DokumenHibahManager({
       setFakultas('');
       setProdi('');
       setPembimbing('');
-      setPendanaan(currentMode === 'panduan_hibah' ? '' : 'Lolos Didanai Kemdiktisaintek');
+      setPendanaan(currentMode === 'panduan_hibah' || currentMode === 'panduan_pkm' ? '' : 'Lolos Didanai Kemdiktisaintek');
       setRingkasan('');
       setTipe('pdf');
       setPdfUrl('');
+      setPdfFileName('');
       setLinkUrl('');
+      setWordTipe('file');
+      setWordUrl('');
+      setWordFileName('');
       setIsFeatured(false);
     }
     setShowModal(true);
   };
 
-  const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(new Error('Gagal membaca file.'));
+      reader.readAsDataURL(file);
+    });
+
+  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
       onNotify('error', 'File harus berformat PDF (.pdf)');
+      e.target.value = '';
       return;
     }
-    if (file.size > 1_000_000) {
-      onNotify('info', 'File PDF > 1MB berisiko melebihi batas payload server. Disarankan kompres PDF atau gunakan Tautan Link URL.');
+    setIsUploadingPdf(true);
+    try {
+      const uploaded = await uploadDocumentFile(file);
+      if (uploaded) {
+        setPdfUrl(uploaded.url);
+        setPdfFileName(uploaded.fileName);
+        onNotify('success', `File PDF "${uploaded.fileName}" siap disimpan.`);
+      } else {
+        if (file.size > 1_500_000) {
+          onNotify('info', 'File PDF > 1.5MB pada mode penyimpanan lokal berisiko melebihi batas browser. Disarankan kompres PDF atau gunakan Tautan URL.');
+        }
+        const dataUrl = await readFileAsDataUrl(file);
+        setPdfUrl(dataUrl);
+        setPdfFileName(file.name);
+      }
+    } catch (err: any) {
+      onNotify('error', err?.message || 'Gagal mengunggah file PDF.');
+    } finally {
+      setIsUploadingPdf(false);
+      e.target.value = '';
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPdfUrl(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+  };
+
+  const handleWordUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const lowerName = file.name.toLowerCase();
+    const isWordMime =
+      file.type === 'application/msword' ||
+      file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    if (!isWordMime && !lowerName.endsWith('.doc') && !lowerName.endsWith('.docx')) {
+      onNotify('error', 'File harus berformat Microsoft Word (.doc atau .docx)');
+      e.target.value = '';
+      return;
+    }
+    setIsUploadingWord(true);
+    try {
+      const uploaded = await uploadDocumentFile(file);
+      if (uploaded) {
+        setWordUrl(uploaded.url);
+        setWordFileName(uploaded.fileName);
+        onNotify('success', `File Word "${uploaded.fileName}" siap disimpan.`);
+      } else {
+        if (file.size > 1_500_000) {
+          onNotify('info', 'File Word > 1.5MB pada mode penyimpanan lokal berisiko melebihi batas browser. Disarankan kompres dokumen atau gunakan Tautan URL.');
+        }
+        const dataUrl = await readFileAsDataUrl(file);
+        setWordUrl(dataUrl);
+        setWordFileName(file.name);
+      }
+    } catch (err: any) {
+      onNotify('error', err?.message || 'Gagal mengunggah file Word.');
+    } finally {
+      setIsUploadingWord(false);
+      e.target.value = '';
+    }
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -247,16 +345,27 @@ export default function DokumenHibahManager({
       onNotify('error', 'Judul dan Tahun wajib diisi.');
       return;
     }
-    if (tipe === 'pdf' && !pdfUrl) {
-      onNotify('error', 'Harap unggah file PDF dokumen.');
-      return;
-    }
-    if (tipe === 'link' && !linkUrl.trim()) {
-      onNotify('error', 'Harap masukkan Tautan Link URL eksternal.');
-      return;
-    }
 
     const effectiveProgram = fixedMode || jenisProgram;
+    const hasPdf = tipe === 'pdf' ? !!pdfUrl : !!linkUrl.trim();
+    const hasWord = wordTipe === 'file' ? !!wordUrl : !!wordUrl.trim();
+
+    if (effectiveProgram === 'panduan_pkm') {
+      if (!hasPdf && !hasWord) {
+        onNotify('error', 'Harap unggah minimal satu dokumen Panduan PKM (format PDF atau Word).');
+        return;
+      }
+    } else {
+      if (tipe === 'pdf' && !pdfUrl && !hasWord) {
+        onNotify('error', 'Harap unggah file PDF dokumen.');
+        return;
+      }
+      if (tipe === 'link' && !linkUrl.trim() && !hasWord) {
+        onNotify('error', 'Harap masukkan Tautan Link URL eksternal.');
+        return;
+      }
+    }
+
     let currentList = getFromDB<DokumenHibah>('dokumen_hibah');
     if (isFeatured) {
       currentList = currentList.map((i) =>
@@ -266,9 +375,18 @@ export default function DokumenHibahManager({
 
     const existing = editId ? currentList.find((i) => i.id === editId) : null;
     const now = new Date().toISOString();
+    const generatedId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+            const r = (Math.random() * 16) | 0;
+            const v = c === 'x' ? r : (r & 0x3) | 0x8;
+            return v.toString(16);
+          });
 
+    const effectiveTipe: 'pdf' | 'link' = tipe === 'link' && linkUrl.trim() ? 'link' : 'pdf';
     const newItem: DokumenHibah = {
-      id: editId || `dh_${Date.now()}`,
+      id: editId || generatedId,
       jenisProgram: effectiveProgram,
       judul: judul.trim(),
       skema: skema.trim() || undefined,
@@ -280,9 +398,15 @@ export default function DokumenHibahManager({
       pembimbing: pembimbing.trim() || undefined,
       pendanaan: pendanaan.trim() || undefined,
       ringkasan: ringkasan.trim() || undefined,
-      tipe,
-      pdfUrl: tipe === 'pdf' ? pdfUrl : undefined,
-      linkUrl: tipe === 'link' ? linkUrl.trim() : undefined,
+      tipe: effectiveTipe,
+      pdfUrl: tipe === 'pdf' && pdfUrl ? pdfUrl : undefined,
+      pdfFileName: tipe === 'pdf' && pdfUrl ? (pdfFileName || `${judul.trim().replace(/\s+/g, '_')}.pdf`) : undefined,
+      linkUrl: tipe === 'link' && linkUrl.trim() ? linkUrl.trim() : undefined,
+      wordTipe: hasWord ? wordTipe : undefined,
+      wordUrl: hasWord ? wordUrl.trim() : undefined,
+      wordFileName: hasWord
+        ? (wordFileName || (wordTipe === 'file' ? `${judul.trim().replace(/\s+/g, '_')}.docx` : undefined))
+        : undefined,
       isFeatured,
       createdAt: existing?.createdAt || now,
       updatedAt: now
@@ -328,7 +452,7 @@ export default function DokumenHibahManager({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-            {currentMode === 'panduan_hibah' ? (
+            {currentMode === 'panduan_hibah' || currentMode === 'panduan_pkm' ? (
               <BookOpen className="w-6 h-6 text-[#1E3A8A]" />
             ) : currentMode === 'proposal_pkm' ? (
               <Award className="w-6 h-6 text-[#1E3A8A]" />
@@ -352,6 +476,24 @@ export default function DokumenHibahManager({
       {/* Sub-Tabs (only shown when fixedMode is not set) */}
       {!fixedMode && (
         <div className="flex flex-wrap gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 w-fit">
+          <button
+            onClick={() => setActiveProgram('panduan_pkm')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              activeProgram === 'panduan_pkm'
+                ? 'bg-[#000066] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>Panduan PKM (PDF &amp; Word)</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                activeProgram === 'panduan_pkm' ? 'bg-[#F26522] text-white' : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {counts.panduan_pkm}
+            </span>
+          </button>
           <button
             onClick={() => setActiveProgram('panduan_hibah')}
             className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
@@ -436,7 +578,7 @@ export default function DokumenHibahManager({
                 <th className="px-4 py-3">Skema</th>
                 <th className="px-4 py-3">Pengusul / Prodi</th>
                 <th className="px-4 py-3">Tahun</th>
-                <th className="px-4 py-3">Tipe</th>
+                <th className="px-4 py-3">Format</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
@@ -480,15 +622,28 @@ export default function DokumenHibahManager({
                     </td>
                     <td className="px-4 py-3 font-bold text-slate-700">{item.tahun}</td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`px-2 py-0.5 rounded font-extrabold text-[10px] uppercase ${
-                          item.tipe === 'pdf'
-                            ? 'bg-red-50 text-red-700 border border-red-200'
-                            : 'bg-blue-50 text-blue-700 border border-blue-200'
-                        }`}
-                      >
-                        {item.tipe}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {item.pdfUrl && (
+                          <span className="px-2 py-0.5 rounded font-extrabold text-[10px] uppercase bg-red-50 text-red-700 border border-red-200">
+                            PDF
+                          </span>
+                        )}
+                        {!item.pdfUrl && item.linkUrl && (
+                          <span className="px-2 py-0.5 rounded font-extrabold text-[10px] uppercase bg-amber-50 text-amber-700 border border-amber-200">
+                            Link PDF
+                          </span>
+                        )}
+                        {item.wordUrl && (
+                          <span className="px-2 py-0.5 rounded font-extrabold text-[10px] uppercase bg-blue-50 text-blue-700 border border-blue-200">
+                            Word
+                          </span>
+                        )}
+                        {!item.pdfUrl && !item.linkUrl && !item.wordUrl && (
+                          <span className="px-2 py-0.5 rounded font-extrabold text-[10px] uppercase bg-slate-100 text-slate-500">
+                            Kosong
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
@@ -560,6 +715,7 @@ export default function DokumenHibahManager({
                     onChange={(e) => setJenisProgram(e.target.value as JenisProgramHibah)}
                     className="w-full mt-1 px-3 py-2 border rounded-xl border-slate-300 focus:outline-none focus:border-[#1E3A8A]"
                   >
+                    <option value="panduan_pkm">Panduan PKM (PDF &amp; Word)</option>
                     <option value="panduan_hibah">Panduan Hibah Karya Ilmiah Mahasiswa</option>
                     <option value="proposal_pkm">Proposal PKM Lolos Didanai</option>
                     <option value="proposal_ppk_ormawa">Proposal PPK Ormawa Lolos Didanai</option>
@@ -609,7 +765,7 @@ export default function DokumenHibahManager({
                 </div>
               </div>
 
-              {formMode !== 'panduan_hibah' && (
+              {formMode !== 'panduan_hibah' && formMode !== 'panduan_pkm' && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -702,57 +858,171 @@ export default function DokumenHibahManager({
                 />
               </div>
 
-              <div className="space-y-2 pt-1">
-                <label className="font-bold text-slate-700 block">Sumber Dokumen *</label>
-                <div className="flex items-center gap-6 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                    <input
-                      type="radio"
-                      name={`dhTipe-${formMode}`}
-                      checked={tipe === 'pdf'}
-                      onChange={() => setTipe('pdf')}
-                    />
-                    Upload File PDF
+              {/* ── FORMAT 1: DOKUMEN PDF ── */}
+              <div className="space-y-2.5 p-3.5 rounded-2xl border border-red-200/80 bg-red-50/30">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-bold text-slate-800 flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 text-[10px] font-extrabold uppercase">
+                      PDF
+                    </span>
+                    <span>Dokumen Format PDF {formMode === 'panduan_pkm' ? '(Disarankan)' : '*'}</span>
                   </label>
-                  <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                    <input
-                      type="radio"
-                      name={`dhTipe-${formMode}`}
-                      checked={tipe === 'link'}
-                      onChange={() => setTipe('link')}
-                    />
-                    Tautan Link URL Eksternal
-                  </label>
+                  <div className="flex items-center gap-4 text-[11px]">
+                    <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                      <input
+                        type="radio"
+                        name={`dhTipe-${formMode}`}
+                        checked={tipe === 'pdf'}
+                        onChange={() => setTipe('pdf')}
+                      />
+                      Upload File
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                      <input
+                        type="radio"
+                        name={`dhTipe-${formMode}`}
+                        checked={tipe === 'link'}
+                        onChange={() => setTipe('link')}
+                      />
+                      Tautan URL
+                    </label>
+                  </div>
                 </div>
-              </div>
 
-              {tipe === 'pdf' ? (
-                <div className="bg-slate-50 p-4 rounded-xl border border-dashed border-slate-300 space-y-2">
-                  <label className="font-bold text-slate-700 block">Unggah File PDF (.pdf)</label>
-                  <input
-                    type="file"
-                    accept=".pdf,application/pdf"
-                    onChange={handlePdfUpload}
-                    className="block w-full text-xs text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#F26522] file:text-white hover:file:bg-[#d95316] cursor-pointer"
-                  />
-                  {pdfUrl && (
-                    <div className="text-xs text-emerald-600 font-bold flex items-center gap-1.5 pt-1">
-                      <Check className="w-4 h-4" /> File PDF siap disimpan.
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div>
-                  <label className="font-bold text-slate-700">Tautan Link URL *</label>
+                {tipe === 'pdf' ? (
+                  <div className="bg-white p-3 rounded-xl border border-dashed border-red-200 space-y-2">
+                    <input
+                      type="file"
+                      data-testid="input-pdf-upload"
+                      accept=".pdf,application/pdf"
+                      onChange={handlePdfUpload}
+                      disabled={isUploadingPdf}
+                      className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-red-600 file:text-white hover:file:bg-red-700 cursor-pointer"
+                    />
+                    {isUploadingPdf && (
+                      <div className="text-xs text-slate-500 font-semibold flex items-center gap-1.5">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Mengunggah file PDF...
+                      </div>
+                    )}
+                    {pdfUrl && !isUploadingPdf && (
+                      <div className="flex items-center justify-between gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                        <span className="font-bold flex items-center gap-1.5 min-w-0 truncate">
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{pdfFileName || 'File PDF siap disimpan'}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => { setPdfUrl(''); setPdfFileName(''); }}
+                          className="text-rose-600 hover:text-rose-800 font-bold text-[11px] shrink-0 cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
                   <input
                     type="url"
+                    data-testid="input-pdf-link"
                     value={linkUrl}
                     onChange={(e) => setLinkUrl(e.target.value)}
-                    placeholder="https://drive.google.com/..."
-                    className="w-full mt-1 px-3 py-2 border rounded-xl border-slate-300 focus:outline-none focus:border-[#1E3A8A]"
+                    placeholder="https://drive.google.com/... (Tautan PDF)"
+                    className="w-full px-3 py-2 bg-white border rounded-xl border-slate-300 focus:outline-none focus:border-red-500"
                   />
+                )}
+              </div>
+
+              {/* ── FORMAT 2: DOKUMEN WORD (.DOC / .DOCX) ── */}
+              <div className="space-y-2.5 p-3.5 rounded-2xl border border-blue-200/80 bg-blue-50/30">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-bold text-slate-800 flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-extrabold uppercase">
+                      WORD
+                    </span>
+                    <span>
+                      Dokumen Format Word (.doc / .docx){' '}
+                      {formMode === 'panduan_pkm' ? '(Disarankan)' : '(Opsional)'}
+                    </span>
+                  </label>
+                  <div className="flex items-center gap-4 text-[11px]">
+                    <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                      <input
+                        type="radio"
+                        name={`dhWordTipe-${formMode}`}
+                        checked={wordTipe === 'file'}
+                        onChange={() => {
+                          setWordTipe('file');
+                          if (wordUrl && /^https?:\/\//i.test(wordUrl)) {
+                            setWordUrl('');
+                            setWordFileName('');
+                          }
+                        }}
+                      />
+                      Upload File
+                    </label>
+                    <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                      <input
+                        type="radio"
+                        name={`dhWordTipe-${formMode}`}
+                        checked={wordTipe === 'link'}
+                        onChange={() => {
+                          setWordTipe('link');
+                          if (wordUrl && wordUrl.startsWith('data:')) {
+                            setWordUrl('');
+                            setWordFileName('');
+                          }
+                        }}
+                      />
+                      Tautan URL
+                    </label>
+                  </div>
                 </div>
-              )}
+
+                {wordTipe === 'file' ? (
+                  <div className="bg-white p-3 rounded-xl border border-dashed border-blue-200 space-y-2">
+                    <input
+                      type="file"
+                      data-testid="input-word-upload"
+                      accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      onChange={handleWordUpload}
+                      disabled={isUploadingWord}
+                      className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#1E3A8A] file:text-white hover:file:bg-[#000066] cursor-pointer"
+                    />
+                    {isUploadingWord && (
+                      <div className="text-xs text-slate-500 font-semibold flex items-center gap-1.5">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Mengunggah file Word...
+                      </div>
+                    )}
+                    {wordUrl && !isUploadingWord && (
+                      <div className="flex items-center justify-between gap-2 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                        <span className="font-bold flex items-center gap-1.5 min-w-0 truncate">
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{wordFileName || 'File Word siap disimpan'}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => { setWordUrl(''); setWordFileName(''); }}
+                          className="text-rose-600 hover:text-rose-800 font-bold text-[11px] shrink-0 cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <input
+                    type="url"
+                    data-testid="input-word-link"
+                    value={wordUrl}
+                    onChange={(e) => {
+                      setWordUrl(e.target.value);
+                      if (!wordFileName) setWordFileName('');
+                    }}
+                    placeholder="https://drive.google.com/... (Tautan File Word)"
+                    className="w-full px-3 py-2 bg-white border rounded-xl border-slate-300 focus:outline-none focus:border-[#1E3A8A]"
+                  />
+                )}
+              </div>
 
               <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800 pt-1">
                 <input
@@ -809,44 +1079,112 @@ export default function DokumenHibahManager({
               </button>
             </div>
             <div className="p-5 overflow-y-auto space-y-4">
-              {previewItem.tipe === 'pdf' && previewItem.pdfUrl ? (
+              {previewItem.pdfUrl ? (
                 <iframe
                   src={`${previewItem.pdfUrl}#toolbar=1`}
                   title={previewItem.judul}
                   className="w-full h-[420px] rounded-xl border border-slate-200"
                 />
-              ) : previewItem.tipe === 'link' && previewItem.linkUrl ? (
+              ) : previewItem.linkUrl ? (
                 <div className="p-8 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-3">
-                  <p className="text-xs text-slate-600">{previewItem.linkUrl}</p>
+                  <p className="text-xs text-slate-600 break-all">{previewItem.linkUrl}</p>
                   <a
                     href={previewItem.linkUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F26522] text-white text-xs font-bold"
                   >
-                    <ExternalLink className="w-4 h-4" /> Buka Tautan
+                    <ExternalLink className="w-4 h-4" /> Buka Tautan PDF
                   </a>
+                </div>
+              ) : previewItem.wordUrl ? (
+                <div className="p-8 bg-blue-50/50 rounded-2xl border border-blue-200 text-center space-y-3">
+                  <FileText className="w-10 h-10 text-[#1E3A8A] mx-auto" />
+                  <p className="text-sm font-bold text-slate-800">
+                    Dokumen tersedia dalam format Microsoft Word
+                  </p>
+                  <p className="text-xs text-slate-600 break-all">
+                    {previewItem.wordFileName || 'Dokumen Word (.doc / .docx)'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Pratinjau langsung hanya tersedia untuk format PDF. Gunakan tombol Unduh Word di bawah untuk membuka dokumen.
+                  </p>
                 </div>
               ) : (
                 <div className="p-8 text-center text-xs text-slate-400">Dokumen belum tersedia.</div>
               )}
             </div>
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
-              {previewItem.tipe === 'pdf' && previewItem.pdfUrl && (
-                <a
-                  href={previewItem.pdfUrl}
-                  download={`${previewItem.judul.replace(/\s+/g, '_')}.pdf`}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F26522] text-white text-xs font-bold"
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-between items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {previewItem.jenisProgram === 'panduan_pkm' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                      const formats: string[] = [];
+                      if (previewItem.pdfUrl || previewItem.linkUrl) formats.push('PDF');
+                      if (previewItem.wordUrl) formats.push('Word');
+                      shareToWhatsApp({
+                        type: 'dokumen',
+                        title: `Panduan PKM: ${previewItem.judul}`,
+                        summary: previewItem.ringkasan,
+                        formats,
+                        url: `${origin}/simbelmawa/panduan-pkm?doc=${encodeURIComponent(previewItem.id)}`
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebd59] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> Bagikan WA
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                {previewItem.pdfUrl && (
+                  <a
+                    href={previewItem.pdfUrl}
+                    download={previewItem.pdfFileName || `${previewItem.judul.replace(/\s+/g, '_')}.pdf`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                  >
+                    <Download className="w-4 h-4" /> Unduh PDF
+                  </a>
+                )}
+                {!previewItem.pdfUrl && previewItem.linkUrl && (
+                  <a
+                    href={previewItem.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                  >
+                    <ExternalLink className="w-4 h-4" /> Buka PDF
+                  </a>
+                )}
+                {previewItem.wordUrl && (
+                  previewItem.wordTipe === 'link' || /^https?:\/\//i.test(previewItem.wordUrl) ? (
+                    <a
+                      href={previewItem.wordUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E3A8A] hover:bg-[#000066] text-white text-xs font-bold"
+                    >
+                      <ExternalLink className="w-4 h-4" /> Buka Word
+                    </a>
+                  ) : (
+                    <a
+                      href={previewItem.wordUrl}
+                      download={previewItem.wordFileName || `${previewItem.judul.replace(/\s+/g, '_')}.docx`}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E3A8A] hover:bg-[#000066] text-white text-xs font-bold"
+                    >
+                      <Download className="w-4 h-4" /> Unduh Word
+                    </a>
+                  )
+                )}
+                <button
+                  onClick={() => setPreviewItem(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer"
                 >
-                  <Download className="w-4 h-4" /> Unduh PDF
-                </a>
-              )}
-              <button
-                onClick={() => setPreviewItem(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer"
-              >
-                Tutup
-              </button>
+                  Tutup
+                </button>
+              </div>
             </div>
           </div>
         </div>

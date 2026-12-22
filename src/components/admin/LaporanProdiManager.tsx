@@ -227,9 +227,17 @@ export default function LaporanProdiManager({
     const currentList = getFromDB<LaporanProdi>('laporan_prodi');
     const existing = editId ? currentList.find((i) => i.id === editId) : null;
     const now = new Date().toISOString();
+    const generatedId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+            const r = (Math.random() * 16) | 0;
+            const v = c === 'x' ? r : (r & 0x3) | 0x8;
+            return v.toString(16);
+          });
 
     const newItem: LaporanProdi = {
-      id: editId || `lp_${Date.now()}`,
+      id: editId || generatedId,
       jenisLaporan: effectiveJenis,
       fakultas: fakultas.trim(),
       kodeFakultas: (kodeFakultas || FAKULTAS_KODE_MAP[fakultas] || 'UMK').toUpperCase(),

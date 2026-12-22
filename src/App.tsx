@@ -419,6 +419,13 @@ export default function App() {
       setViewingBeritaSlug(null);
       setViewingProgramId(null);
       setViewingLayananDetailId(null);
+    } else if (path === '/simbelmawa/panduan-pkm' || path === '/panduan-pkm') {
+      setCurrentView('public');
+      setPublicTab('panduan-pkm');
+      setViewingLowonganId(null);
+      setViewingBeritaSlug(null);
+      setViewingProgramId(null);
+      setViewingLayananDetailId(null);
     } else if (path === '/simbelmawa/panduan-hibah' || path === '/panduan-hibah') {
       setCurrentView('public');
       setPublicTab('panduan-hibah');
@@ -532,6 +539,12 @@ export default function App() {
       setPublicTab('laporan-survei-prodi');
       reloadDatabase();
       navigate('/tracer/laporan-survei-prodi');
+      return;
+    }
+    if (tab === 'panduan-pkm') {
+      setPublicTab('panduan-pkm');
+      reloadDatabase();
+      navigate('/simbelmawa/panduan-pkm');
       return;
     }
     if (tab === 'panduan-hibah') {
@@ -679,6 +692,7 @@ export default function App() {
       if (publicTab === 'dokumen-akreditasi') document.title = 'Dokumen Akreditasi Program Studi - CDC UM Kendari';
       else if (publicTab === 'laporan-tracer-prodi') document.title = 'Laporan Tracer Study Tiap Prodi - CDC UM Kendari';
       else if (publicTab === 'laporan-survei-prodi') document.title = 'Laporan Survei Kepuasan Pengguna Lulusan Tiap Prodi - CDC UM Kendari';
+      else if (publicTab === 'panduan-pkm') document.title = 'Panduan PKM (PDF & Word) - CDC UM Kendari';
       else if (publicTab === 'panduan-hibah') document.title = 'Panduan Hibah Karya Ilmiah Mahasiswa - CDC UM Kendari';
       else if (publicTab === 'proposal-pkm') document.title = 'Proposal PKM Lolos Didanai - CDC UM Kendari';
       else if (publicTab === 'proposal-ppk-ormawa') document.title = 'Proposal PPK Ormawa Lolos Didanai - CDC UM Kendari';

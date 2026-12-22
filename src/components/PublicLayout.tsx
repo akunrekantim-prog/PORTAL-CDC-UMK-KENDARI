@@ -2161,7 +2161,10 @@ export default function PublicLayout({
           <LaporanProdiView mode="survei_kepuasan" setTab={setTab} />
         )}
 
-        {/* ─── SIMBELMAWA: PANDUAN HIBAH & ARSIP PROPOSAL LOLOS ──────── */}
+        {/* ─── SIMBELMAWA: PANDUAN HIBAH, PANDUAN PKM & ARSIP PROPOSAL LOLOS ── */}
+        {currentTab === 'panduan-pkm' && (
+          <DokumenHibahView mode="panduan_pkm" setTab={setTab} />
+        )}
         {currentTab === 'panduan-hibah' && (
           <DokumenHibahView mode="panduan_hibah" setTab={setTab} />
         )}

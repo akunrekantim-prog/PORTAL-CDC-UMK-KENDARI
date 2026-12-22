@@ -189,6 +189,7 @@ export const Footer: React.FC<FooterProps> = ({
         { label: 'Laporan Survei Pengguna Lulusan Tiap Prodi', tab: 'laporan-survei-prodi' },
         { label: 'Dokumen Akreditasi Prodi', tab: 'dokumen-akreditasi' },
         { label: 'Panduan Hibah Karya Ilmiah Mahasiswa', tab: 'panduan-hibah' },
+        { label: 'Panduan PKM (PDF & Word)', tab: 'panduan-pkm' },
         { label: 'Proposal PKM Lolos Didanai', tab: 'proposal-pkm' },
         { label: 'Proposal PPK Ormawa Lolos Didanai', tab: 'proposal-ppk-ormawa' },
         { label: 'PKM (Program Kreativitas Mahasiswa)', href: 'https://simbelmawa.kemdiktisaintek.go.id/pkm' },

@@ -16,7 +16,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { DokumenHibah, JenisProgramHibah } from '../../types';
 import { getFromDB } from '../../data';
-import SocialShareBar from '../ui/SocialShareBar';
+import SocialShareBar, { WhatsAppWaIcon } from '../ui/SocialShareBar';
+import { shareToWhatsApp } from '../../utils/shareUtils';
 import {
   ChevronRight,
   FileText,
@@ -60,6 +61,17 @@ const HIBAH_CONFIG: Record<
     emptyDesc: 'Panduan hibah karya ilmiah mahasiswa yang diunggah admin akan tampil beserta pratinjau PDF di halaman ini.',
     skemaLabel: 'Kategori Panduan'
   },
+  panduan_pkm: {
+    breadcrumb: 'Panduan PKM (PDF & Word)',
+    title: 'PANDUAN PKM (PDF & WORD)',
+    description:
+      'Dokumen resmi Panduan Program Kreativitas Mahasiswa (PKM) Universitas Muhammadiyah Kendari yang tersedia dalam dua format: PDF dan Microsoft Word (.doc/.docx). Mudah diunduh dan dibagikan ke WhatsApp maupun media sosial.',
+    portalUrl: 'https://simbelmawa.kemdiktisaintek.go.id/pkm',
+    portalLabel: 'Portal PKM Simbelmawa',
+    emptyTitle: 'Belum Ada Panduan PKM Tersedia',
+    emptyDesc: 'Panduan PKM format PDF dan Word yang diunggah admin akan tampil beserta tombol unduh dan bagikan di halaman ini.',
+    skemaLabel: 'Kategori Panduan'
+  },
   proposal_pkm: {
     breadcrumb: 'Proposal PKM Lolos Didanai',
     title: 'PROPOSAL PKM LOLOS DIDANAI',
@@ -84,6 +96,26 @@ const HIBAH_CONFIG: Record<
   }
 };
 
+const MODE_ROUTE: Record<JenisProgramHibah, string> = {
+  panduan_hibah: '/simbelmawa/panduan-hibah',
+  panduan_pkm: '/simbelmawa/panduan-pkm',
+  proposal_pkm: '/simbelmawa/proposal-pkm',
+  proposal_ppk_ormawa: '/simbelmawa/proposal-ppk-ormawa'
+};
+
+function getAvailableFormats(doc: DokumenHibah): string[] {
+  const formats: string[] = [];
+  if (doc.pdfUrl || doc.linkUrl) formats.push('PDF');
+  if (doc.wordUrl) formats.push('Word');
+  return formats;
+}
+
+function getShareUrl(mode: JenisProgramHibah, doc?: DokumenHibah | null): string {
+  if (typeof window === 'undefined') return MODE_ROUTE[mode];
+  const base = `${window.location.origin}${MODE_ROUTE[mode]}`;
+  return doc ? `${base}?doc=${encodeURIComponent(doc.id)}` : base;
+}
+
 export default function DokumenHibahView({ mode, setTab }: DokumenHibahViewProps) {
   const cfg = HIBAH_CONFIG[mode];
   const [items, setItems] = useState<DokumenHibah[]>([]);
@@ -98,7 +130,10 @@ export default function DokumenHibahView({ mode, setTab }: DokumenHibahViewProps
       (item) => item.jenisProgram === mode
     );
     setItems(list);
-    const featured = list.find((d) => d.isFeatured) || list.find((d) => d.tipe === 'pdf') || list[0] || null;
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const requestedDocId = params?.get('doc');
+    const requestedDoc = requestedDocId ? list.find((d) => d.id === requestedDocId) : null;
+    const featured = requestedDoc || list.find((d) => d.isFeatured) || list.find((d) => !!d.pdfUrl) || list[0] || null;
     setActiveItem((prev) => {
       if (prev && list.some((i) => i.id === prev.id)) {
         return list.find((i) => i.id === prev.id) || featured;
@@ -201,7 +236,12 @@ export default function DokumenHibahView({ mode, setTab }: DokumenHibahViewProps
 
         <div className="pt-2 flex justify-center">
           <SocialShareBar
+            type="dokumen"
             title={activeItem ? `${cfg.breadcrumb}: ${activeItem.judul}` : `${cfg.breadcrumb} - CDC UM Kendari`}
+            summary={activeItem?.ringkasan || cfg.description}
+            formats={activeItem ? getAvailableFormats(activeItem) : (mode === 'panduan_pkm' ? ['PDF', 'Word'] : undefined)}
+            url={getShareUrl(mode, activeItem)}
+            className="justify-center"
           />
         </div>
 
@@ -288,37 +328,97 @@ export default function DokumenHibahView({ mode, setTab }: DokumenHibahViewProps
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
-                {activeItem.tipe === 'pdf' && activeItem.pdfUrl && (
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                {activeItem.pdfUrl && (
                   <a
                     href={activeItem.pdfUrl}
-                    download={`${activeItem.judul.replace(/\s+/g, '_')}.pdf`}
-                    className="inline-flex items-center gap-2 bg-[#F26522] hover:bg-[#d95316] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm"
+                    download={activeItem.pdfFileName || `${activeItem.judul.replace(/\s+/g, '_')}.pdf`}
+                    data-testid="btn-download-pdf"
+                    className="inline-flex items-center justify-center gap-2 bg-[#F26522] hover:bg-[#d95316] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm min-h-[40px]"
                   >
-                    <Download className="w-4 h-4" /> Unduh PDF
+                    <Download className="w-4 h-4 shrink-0" /> Unduh PDF
                   </a>
                 )}
-                {activeItem.tipe === 'link' && activeItem.linkUrl && (
+                {!activeItem.pdfUrl && activeItem.linkUrl && (
                   <a
                     href={activeItem.linkUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 bg-[#F26522] hover:bg-[#d95316] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm"
+                    data-testid="btn-open-pdf-link"
+                    className="inline-flex items-center justify-center gap-2 bg-[#F26522] hover:bg-[#d95316] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm min-h-[40px]"
                   >
-                    <ExternalLink className="w-4 h-4" /> Buka Dokumen
+                    <ExternalLink className="w-4 h-4 shrink-0" /> Unduh / Buka PDF
                   </a>
                 )}
+                {activeItem.wordUrl && (
+                  activeItem.wordTipe === 'link' || /^https?:\/\//i.test(activeItem.wordUrl) ? (
+                    <a
+                      href={activeItem.wordUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="btn-open-word-link"
+                      className="inline-flex items-center justify-center gap-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm min-h-[40px]"
+                    >
+                      <ExternalLink className="w-4 h-4 shrink-0" /> Unduh / Buka Word
+                    </a>
+                  ) : (
+                    <a
+                      href={activeItem.wordUrl}
+                      download={activeItem.wordFileName || `${activeItem.judul.replace(/\s+/g, '_')}.docx`}
+                      data-testid="btn-download-word"
+                      className="inline-flex items-center justify-center gap-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm min-h-[40px]"
+                    >
+                      <Download className="w-4 h-4 shrink-0" /> Unduh Word
+                    </a>
+                  )
+                )}
+                <button
+                  type="button"
+                  data-testid="btn-share-wa-viewer"
+                  onClick={() =>
+                    shareToWhatsApp({
+                      type: 'dokumen',
+                      title: `${cfg.breadcrumb}: ${activeItem.judul}`,
+                      summary: activeItem.ringkasan || cfg.description,
+                      formats: getAvailableFormats(activeItem),
+                      url: getShareUrl(mode, activeItem)
+                    })
+                  }
+                  className="inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1ebd59] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-sm cursor-pointer min-h-[40px]"
+                >
+                  <WhatsAppWaIcon className="w-4 h-4" /> Bagikan WA
+                </button>
               </div>
             </div>
 
+            {/* Strip Info Format & Berbagi */}
+            <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-bold text-slate-600">Format Tersedia:</span>
+                {(activeItem.pdfUrl || activeItem.linkUrl) && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-bold text-[11px]">
+                    PDF {activeItem.pdfFileName ? `• ${activeItem.pdfFileName}` : ''}
+                  </span>
+                )}
+                {activeItem.wordUrl && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[11px]">
+                    Word {activeItem.wordFileName ? `• ${activeItem.wordFileName}` : '(.doc/.docx)'}
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] text-slate-500 font-medium">
+                Gunakan tombol di atas untuk mengunduh atau membagikan tautan panduan ini.
+              </span>
+            </div>
+
             {activeItem.ringkasan && (
-              <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <div className="px-6 py-4 bg-white border-b border-slate-200 text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {activeItem.ringkasan}
               </div>
             )}
 
             {/* Viewer Frame */}
-            {activeItem.tipe === 'pdf' && activeItem.pdfUrl ? (
+            {activeItem.pdfUrl ? (
               <div className="w-full h-[420px] sm:h-[660px] bg-slate-900">
                 <iframe
                   src={`${activeItem.pdfUrl}#toolbar=1&navpanes=1&scrollbar=1`}
@@ -326,20 +426,50 @@ export default function DokumenHibahView({ mode, setTab }: DokumenHibahViewProps
                   className="w-full h-full border-none"
                 />
               </div>
-            ) : activeItem.tipe === 'link' && activeItem.linkUrl ? (
+            ) : activeItem.linkUrl ? (
               <div className="bg-slate-50 p-10 text-center space-y-4">
                 <FileText className="w-12 h-12 text-[#F26522] mx-auto" />
                 <h3 className="text-lg font-bold text-slate-800">{activeItem.judul}</h3>
                 <p className="text-slate-500 text-xs sm:text-sm max-w-md mx-auto">
-                  Dokumen ini tersedia melalui tautan eksternal resmi. Klik tombol di bawah untuk membuka dokumen.
+                  Dokumen ini tersedia melalui tautan eksternal resmi. Klik tombol di bawah untuk mengunduh atau membuka dokumen.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <a
+                    href={activeItem.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 bg-[#F26522] hover:bg-[#d95316] text-white font-bold px-6 py-3 rounded-xl transition shadow-md text-xs sm:text-sm"
+                  >
+                    Buka Tautan PDF <ExternalLink className="w-4 h-4" />
+                  </a>
+                  {activeItem.wordUrl && (
+                    <a
+                      href={activeItem.wordUrl}
+                      download={activeItem.wordTipe === 'link' || /^https?:\/\//i.test(activeItem.wordUrl) ? undefined : (activeItem.wordFileName || `${activeItem.judul.replace(/\s+/g, '_')}.docx`)}
+                      target={activeItem.wordTipe === 'link' || /^https?:\/\//i.test(activeItem.wordUrl) ? '_blank' : undefined}
+                      rel={activeItem.wordTipe === 'link' || /^https?:\/\//i.test(activeItem.wordUrl) ? 'noopener noreferrer' : undefined}
+                      className="inline-flex items-center gap-2 bg-[#1E3A8A] hover:bg-[#000066] text-white font-bold px-6 py-3 rounded-xl transition shadow-md text-xs sm:text-sm"
+                    >
+                      <Download className="w-4 h-4" /> Unduh Format Word
+                    </a>
+                  )}
+                </div>
+              </div>
+            ) : activeItem.wordUrl ? (
+              <div className="bg-blue-50/40 p-10 text-center space-y-4">
+                <FileText className="w-12 h-12 text-[#1E3A8A] mx-auto" />
+                <h3 className="text-lg font-bold text-slate-800">{activeItem.judul}</h3>
+                <p className="text-slate-600 text-xs sm:text-sm max-w-md mx-auto">
+                  Panduan ini tersedia dalam format Microsoft Word ({activeItem.wordFileName || '.doc/.docx'}). Klik tombol di bawah untuk mengunduh dan membukanya.
                 </p>
                 <a
-                  href={activeItem.linkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-[#F26522] hover:bg-[#d95316] text-white font-bold px-6 py-3 rounded-xl transition shadow-md text-xs sm:text-sm"
+                  href={activeItem.wordUrl}
+                  download={activeItem.wordTipe === 'link' || /^https?:\/\//i.test(activeItem.wordUrl) ? undefined : (activeItem.wordFileName || `${activeItem.judul.replace(/\s+/g, '_')}.docx`)}
+                  target={activeItem.wordTipe === 'link' || /^https?:\/\//i.test(activeItem.wordUrl) ? '_blank' : undefined}
+                  rel={activeItem.wordTipe === 'link' || /^https?:\/\//i.test(activeItem.wordUrl) ? 'noopener noreferrer' : undefined}
+                  className="inline-flex items-center gap-2 bg-[#1E3A8A] hover:bg-[#000066] text-white font-bold px-6 py-3 rounded-xl transition shadow-md text-xs sm:text-sm"
                 >
-                  Buka Tautan Dokumen <ExternalLink className="w-4 h-4" />
+                  <Download className="w-4 h-4" /> Unduh Format Word
                 </a>
               </div>
             ) : (
@@ -347,6 +477,20 @@ export default function DokumenHibahView({ mode, setTab }: DokumenHibahViewProps
                 File dokumen belum tersedia untuk pratinjau.
               </div>
             )}
+
+            {/* Bar Bagikan Media Sosial Lengkap di dalam Card Viewer */}
+            <div className="px-5 py-4 bg-white border-t border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <span className="text-xs font-bold text-slate-700 shrink-0">
+                Bagikan panduan ini ke media sosial:
+              </span>
+              <SocialShareBar
+                type="dokumen"
+                title={`${cfg.breadcrumb}: ${activeItem.judul}`}
+                summary={activeItem.ringkasan || cfg.description}
+                formats={getAvailableFormats(activeItem)}
+                url={getShareUrl(mode, activeItem)}
+              />
+            </div>
           </div>
         ) : (
           <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-xs max-w-lg mx-auto space-y-4">
@@ -474,17 +618,88 @@ export default function DokumenHibahView({ mode, setTab }: DokumenHibahViewProps
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                    <span
-                      className={`font-bold ${
-                        isSelected ? 'text-[#F26522]' : 'text-[#1E3A8A]'
-                      }`}
+                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span
+                        className={`font-bold ${
+                          isSelected ? 'text-[#F26522]' : 'text-[#1E3A8A]'
+                        }`}
+                      >
+                        {isSelected ? 'Sedang Ditampilkan' : 'Lihat Pratinjau'}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {(doc.pdfUrl || doc.linkUrl) && (
+                          <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 font-bold text-[10px] uppercase">
+                            PDF
+                          </span>
+                        )}
+                        {doc.wordUrl && (
+                          <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px] uppercase">
+                            Word
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div
+                      className="flex flex-wrap items-center gap-1.5"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      {isSelected ? 'Sedang Ditampilkan' : 'Lihat Pratinjau'}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold text-[10px] uppercase">
-                      {doc.tipe}
-                    </span>
+                      {doc.pdfUrl && (
+                        <a
+                          href={doc.pdfUrl}
+                          download={doc.pdfFileName || `${doc.judul.replace(/\s+/g, '_')}.pdf`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] transition"
+                        >
+                          <Download className="w-3 h-3" /> PDF
+                        </a>
+                      )}
+                      {!doc.pdfUrl && doc.linkUrl && (
+                        <a
+                          href={doc.linkUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] transition"
+                        >
+                          <ExternalLink className="w-3 h-3" /> PDF
+                        </a>
+                      )}
+                      {doc.wordUrl && (
+                        doc.wordTipe === 'link' || /^https?:\/\//i.test(doc.wordUrl) ? (
+                          <a
+                            href={doc.wordUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E3A8A] hover:bg-[#000066] text-white font-bold text-[11px] transition"
+                          >
+                            <ExternalLink className="w-3 h-3" /> Word
+                          </a>
+                        ) : (
+                          <a
+                            href={doc.wordUrl}
+                            download={doc.wordFileName || `${doc.judul.replace(/\s+/g, '_')}.docx`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E3A8A] hover:bg-[#000066] text-white font-bold text-[11px] transition"
+                          >
+                            <Download className="w-3 h-3" /> Word
+                          </a>
+                        )
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          shareToWhatsApp({
+                            type: 'dokumen',
+                            title: `${cfg.breadcrumb}: ${doc.judul}`,
+                            summary: doc.ringkasan || cfg.description,
+                            formats: getAvailableFormats(doc),
+                            url: getShareUrl(mode, doc)
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1ebd59] text-white font-bold text-[11px] transition cursor-pointer ml-auto"
+                        title="Bagikan ke WhatsApp"
+                      >
+                        <WhatsAppWaIcon className="w-3.5 h-3.5" /> WA
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

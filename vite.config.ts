@@ -14,6 +14,7 @@ export default defineConfig(() => {
     server: {
       proxy: {
         '/api': { target: 'http://localhost:5000', changeOrigin: true },
+        '/uploads': { target: 'http://localhost:5000', changeOrigin: true },
       },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
@@ -28,6 +29,7 @@ export default defineConfig(() => {
       port: 3000,
       proxy: {
         '/api': { target: 'http://localhost:5000', changeOrigin: true },
+        '/uploads': { target: 'http://localhost:5000', changeOrigin: true },
       },
     },
   };

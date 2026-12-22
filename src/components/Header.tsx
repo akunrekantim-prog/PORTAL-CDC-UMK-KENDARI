@@ -97,6 +97,7 @@ const NAV_ITEMS: NavItem[] = [
         href: 'https://simbelmawa.kemdiktisaintek.go.id/pkm',
         children: [
           { label: 'Portal PKM Simbelmawa', href: 'https://simbelmawa.kemdiktisaintek.go.id/pkm' },
+          { label: 'Panduan PKM (PDF & Word)', tab: 'panduan-pkm' },
           { label: 'Proposal PKM Lolos Didanai', tab: 'proposal-pkm' },
         ],
       },
@@ -215,6 +216,7 @@ export default function Header({ currentTab, setTab, onNavigateToLogin, onNaviga
       'Dokumen Akreditasi': 'nav.akreditasi',
       'Simbelmawa': 'nav.simbelmawa',
       'Portal PKM Simbelmawa': 'nav.portalpkm',
+      'Panduan PKM (PDF & Word)': 'nav.panduanpkm',
       'Proposal PKM Lolos Didanai': 'nav.proposalpkm',
       'Portal PPK Ormawa': 'nav.portalppkormawa',
       'Proposal PPK Ormawa Lolos Didanai': 'nav.proposalppkormawa',
@@ -679,10 +681,12 @@ export default function Header({ currentTab, setTab, onNavigateToLogin, onNaviga
                         <React.Fragment key={child.label}>
                           <button
                             onClick={() => {
-                              if (!child.children) {
-                                setIsMobileOpen(false);
-                                setMobileExpanded(null);
+                              if (child.children && child.children.length > 0) {
+                                // Parent dengan submenu di mobile: jangan langsung lempar ke URL eksternal
+                                return;
                               }
+                              setIsMobileOpen(false);
+                              setMobileExpanded(null);
                               if (child.href) {
                                 window.open(child.href, '_blank', 'noopener,noreferrer');
                               } else if (child.tab) {

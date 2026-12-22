@@ -658,7 +658,7 @@ export interface LaporanProdi {
   updatedAt?: string;
 }
 
-export type JenisProgramHibah = 'panduan_hibah' | 'proposal_pkm' | 'proposal_ppk_ormawa';
+export type JenisProgramHibah = 'panduan_hibah' | 'panduan_pkm' | 'proposal_pkm' | 'proposal_ppk_ormawa';
 
 export interface DokumenHibah {
   id: string;
@@ -675,7 +675,11 @@ export interface DokumenHibah {
   ringkasan?: string;
   tipe: 'pdf' | 'link';
   pdfUrl?: string;
+  pdfFileName?: string;
   linkUrl?: string;
+  wordTipe?: 'file' | 'link';
+  wordUrl?: string;
+  wordFileName?: string;
   isFeatured?: boolean;
   createdAt: string;
   updatedAt?: string;
