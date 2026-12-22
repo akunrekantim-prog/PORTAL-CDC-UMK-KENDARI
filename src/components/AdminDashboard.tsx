@@ -81,7 +81,8 @@ import {
   getStatistikConfig,
   saveStatistikConfig,
   trackAndGetVisitorCount,
-  isJobTipe
+  isJobTipe,
+  parseOptionalJobKuota
 } from '../data';
 import { uploadTeamMemberPhoto, uploadContentImage, uploadDataUrlToStorage } from '../config/supabase';
 import { registerToBackend, deleteFromSupabase } from '../services/dbService';
@@ -1558,7 +1559,7 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       setLLokasi(item.lokasi);
       setLGaji(item.gaji || '');
       setLKuota(item.kuota != null ? String(item.kuota) : '');
-      setLDeadline(item.deadline || '');
+      setLDeadline(item.deadline ? (/^\d{4}-\d{2}-\d{2}/.test(item.deadline) ? item.deadline.slice(0, 10) : item.deadline) : '');
       setLTanggalUpload(toDateInputValue(item.createdAt));
       setLDeskripsi(item.deskripsi || '');
       setLTanggungJawab(Array.isArray(item.tanggungJawab) ? item.tanggungJawab.join('\n') : (item.tanggungJawab || ''));
@@ -1648,8 +1649,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
       lokasi: lLokasi.trim(),
       kategori: lKategori.trim() || undefined,
       gaji: lGaji.trim() || 'Kompetitif',
-      kuota: lKuota && lKuota.trim() !== '' ? Number(lKuota) : null,
-      deadline: lDeadline || null,
+      kuota: parseOptionalJobKuota(lKuota),
+      deadline: lDeadline.trim() || null,
       deskripsi: lDeskripsi,
       tanggungJawab: parseLines(lTanggungJawab),
       kualifikasi: parseLines(lKualifikasi),
@@ -4940,8 +4941,8 @@ export default function AdminDashboard({ user, onLogout, onReloadData, activeTab
                             <input value={lGaji} onChange={(e) => setLGaji(e.target.value)} placeholder="Kompetitif / Rp 4.000.000" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
                           </div>
                           <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-slate-500">Kuota (Orang)</label>
-                            <input value={lKuota} onChange={(e) => setLKuota(e.target.value)} type="number" min="1" placeholder="Kosongkan jika tidak dibatasi" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                            <label className="text-xs font-medium text-slate-500">Kuota (Orang) <span className="text-slate-400 font-normal">(Opsional)</span></label>
+                            <input value={lKuota} onChange={(e) => setLKuota(e.target.value)} type="number" min="0" placeholder="Kosongkan atau isi 0 jika tidak dibatasi" className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
                           </div>
                           <div className="space-y-1.5">
                             <label className="text-xs font-medium text-slate-500">Tanggal Upload</label>

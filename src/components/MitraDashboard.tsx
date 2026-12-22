@@ -25,7 +25,10 @@ import {
   updateInDB,
   deleteInDB,
   formatDateDisplay,
-  isJobTipe
+  isJobTipe,
+  parseOptionalJobKuota,
+  formatJobKuota,
+  formatJobDeadline
 } from '../data';
 import {
   Building2,
@@ -547,7 +550,7 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
     }
   };
   const [gaji, setGaji] = useState('Kompetitif');
-  const [kuota, setKuota] = useState<string>('3');
+  const [kuota, setKuota] = useState<string>('');
   const [deadline, setDeadline] = useState('');
   const [ctaEnabled, setCtaEnabled] = useState(false);
   const [ctaLabel, setCtaLabel] = useState('Lamar Pekerjaan');
@@ -787,7 +790,7 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
     setSelectedKategori(['IT/Komputer & Teknologi Informasi']);
     setLokasi('Kendari (On-site)');
     setGaji('Kompetitif');
-    setKuota('3');
+    setKuota('');
     setDeadline('');
     setCompanyLogoUrl('');
     setPosterUrl('');
@@ -814,8 +817,8 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
     }
     setLokasi(job.lokasi);
     setGaji(job.gaji || 'Kompetitif');
-    setKuota(job.kuota ? String(job.kuota) : '3');
-    setDeadline(job.deadline || '');
+    setKuota(job.kuota != null ? String(job.kuota) : '');
+    setDeadline(job.deadline ? (/^\d{4}-\d{2}-\d{2}/.test(job.deadline) ? job.deadline.slice(0, 10) : job.deadline) : '');
     setCompanyLogoUrl(job.companyLogo || '');
     setPosterUrl(job.flyer || job.imageUrl || job.bannerImage || (job.flyers && job.flyers[0]) || '');
     setCtaEnabled(job.ctaEnabled === true || Boolean(job.linkEksternal) || Boolean(job.ctaLabel));
@@ -835,8 +838,8 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
     e.preventDefault();
     if (!mitraData) return;
 
-    if (!judul.trim() || !deadline) {
-      triggerToast('error', 'Bidang Judul Posisi dan Batas Waktu (Tanggal) wajib diisi.');
+    if (!judul.trim()) {
+      triggerToast('error', 'Bidang Judul Posisi wajib diisi.');
       return;
     }
 
@@ -869,8 +872,8 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
       lokasi: lokasi.trim() || mitraData.kota || mitraData.alamat || 'Kendari',
       kategori: selectedKategori.join(', '),
       gaji: gaji.trim() || 'Kompetitif',
-      kuota: kuota ? (Number(kuota) || 1) : 1,
-      deadline,
+      kuota: parseOptionalJobKuota(kuota),
+      deadline: deadline.trim() || null,
       deskripsi: deskripsi ? deskripsi.trim() : '',
       tanggungJawab: parseLines(tanggungJawab),
       kualifikasi: parseLines(kualifikasi),
@@ -1595,7 +1598,7 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
                                   </div>
                                   <h5 className="font-bold text-xs text-slate-900 truncate">{job.judul}</h5>
                                   <div className="text-[11px] text-slate-500 flex items-center gap-2">
-                                    <span>Kuota: {job.kuota || 1}</span>
+                                    <span>Kuota: {formatJobKuota(job.kuota, false)}</span>
                                     <span>•</span>
                                     <span className="text-[#1E3A8A] font-bold">{applicantCount} Pelamar</span>
                                   </div>
@@ -1707,7 +1710,7 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
                           <div className="p-3.5 rounded-xl bg-[#EFF6FF]/80 border border-[#BFDBFE]/80 flex items-start gap-2.5 text-xs text-[#172554]">
                             <Info className="w-4 h-4 text-[#1E3A8A] shrink-0 mt-0.5" />
                             <p className="leading-relaxed">
-                              <strong>Ketentuan Pengisian:</strong> Hanya <strong>Judul Posisi</strong> dan <strong>Batas Waktu Pendaftaran</strong> yang wajib diisi. Kolom deskripsi, kualifikasi, tanggung jawab, benefit, kuota, dan lokasi bersifat opsional (informasi dapat merujuk langsung pada poster pamflet yang diunggah).
+                              <strong>Ketentuan Pengisian:</strong> Hanya <strong>Judul Posisi</strong> yang wajib diisi. Kolom deskripsi, kualifikasi, tanggung jawab, benefit, kuota, batas waktu pendaftaran, dan lokasi bersifat opsional (informasi dapat merujuk langsung pada poster pamflet yang diunggah).
                             </p>
                           </div>
 
@@ -1758,19 +1761,18 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
                                 <label className="text-xs font-bold text-slate-700">Kuota Penerimaan (Orang) (Opsional)</label>
                                 <input
                                   type="number"
-                                  min={1}
+                                  min={0}
                                   value={kuota}
                                   onChange={(e) => setKuota(e.target.value)}
-                                  placeholder="3 (Opsional)"
+                                  placeholder="Kosongkan atau isi 0 (Opsional)"
                                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                                 />
                               </div>
 
                               <div className="space-y-1.5">
-                                <label className="text-xs font-bold text-slate-700">Batas Waktu Pendaftaran (Deadline) *</label>
+                                <label className="text-xs font-bold text-slate-700">Batas Waktu Pendaftaran (Deadline) (Opsional)</label>
                                 <input
                                   type="date"
-                                  required
                                   value={deadline}
                                   onChange={(e) => setDeadline(e.target.value)}
                                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] font-semibold"
@@ -2165,11 +2167,11 @@ export default function MitraDashboard({ user, onLogout, onReloadData, activeTab
                                         </h4>
                                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 font-medium">
                                           <span className="flex items-center gap-1 truncate"><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" /> {job.lokasi || 'Kendari'}</span>
-                                          <span className="flex items-center gap-1 shrink-0"><Users className="w-3.5 h-3.5 text-slate-400 shrink-0" /> Kuota: {job.kuota || 3}</span>
+                                          <span className="flex items-center gap-1 shrink-0"><Users className="w-3.5 h-3.5 text-slate-400 shrink-0" /> Kuota: {formatJobKuota(job.kuota, false)}</span>
                                           <span className="flex items-center gap-1 shrink-0 font-bold text-[#1E3A8A]"><Users className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" /> {applicantCount} Pelamar</span>
                                         </div>
                                         <div className="text-xs text-slate-400 font-medium flex items-center gap-1 pt-0.5">
-                                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" /> Deadline: <strong className="text-slate-700 font-semibold">{formatDateDisplay(job.deadline)}</strong>
+                                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" /> Deadline: <strong className="text-slate-700 font-semibold">{formatJobDeadline(job.deadline)}</strong>
                                         </div>
                                       </div>
                                     </div>

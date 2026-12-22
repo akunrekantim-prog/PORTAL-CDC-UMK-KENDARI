@@ -1413,6 +1413,31 @@ export function formatDateDisplay(dateStr?: string | Date | null): string {
   return str;
 }
 
+/** Mengubah input kuota form menjadi angka >= 0, atau null bila dikosongkan/tidak valid. */
+export function parseOptionalJobKuota(raw?: string | number | null): number | null {
+  if (raw == null) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.floor(parsed);
+}
+
+/** Format kuota lowongan untuk tampilan; kosong atau <= 0 tampil '-'. */
+export function formatJobKuota(kuota?: number | string | null, withUnit = true): string {
+  if (kuota == null || kuota === '') return '-';
+  const num = Number(kuota);
+  if (!Number.isFinite(num) || num <= 0) return '-';
+  return withUnit ? `${num} Orang` : String(num);
+}
+
+/** Format deadline lowongan untuk tampilan; kosong/null tampil '-'. */
+export function formatJobDeadline(deadline?: string | Date | null): string {
+  if (!deadline) return '-';
+  const formatted = formatDateDisplay(deadline);
+  return formatted && formatted.trim() ? formatted : '-';
+}
+
 /* ─────────────────────────────────────────────────────────────────
    DEADLINE CHECKER HELPER
 ───────────────────────────────────────────────────────────────── */

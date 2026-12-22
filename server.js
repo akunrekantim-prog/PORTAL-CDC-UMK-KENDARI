@@ -2181,6 +2181,14 @@ app.listen(PORT, async () => {
     }
     try {
       await prisma.$executeRawUnsafe(`
+        ALTER TABLE "lowongans" ALTER COLUMN "deadline" DROP NOT NULL;
+      `);
+      console.log('✅ [Auto-Migration] Kolom lowongans.deadline nullable.');
+    } catch (migErr) {
+      console.warn('⚠️  [Auto-Migration] Warning lowongans.deadline:', migErr?.message);
+    }
+    try {
+      await prisma.$executeRawUnsafe(`
         CREATE TABLE IF NOT EXISTS "visitor_counters" (
           "id" TEXT NOT NULL,
           "count" INTEGER NOT NULL DEFAULT 1000,

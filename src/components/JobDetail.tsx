@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Lowongan, Mahasiswa } from '../types';
-import { getFromDB, applyForJob, getSavedJobIds, toggleSaveJob, formatDateDisplay, isJobDeadlinePassed, sortJobsByNewest, isJobTipe } from '../data';
+import { getFromDB, applyForJob, getSavedJobIds, toggleSaveJob, formatDateDisplay, formatJobKuota, formatJobDeadline, isJobDeadlinePassed, sortJobsByNewest, isJobTipe } from '../data';
 import Header from './Header';
 import { Footer } from './Footer';
 import {
@@ -229,7 +229,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
     lokasi: job.lokasi,
     gaji: job.gaji,
     deadline: job.deadline ? formatDateDisplay(job.deadline) : undefined,
-    kuota: job.kuota ? `${job.kuota} orang` : undefined,
+    kuota: job.kuota != null && Number(job.kuota) > 0 ? `${job.kuota} orang` : undefined,
     deskripsi: job.deskripsi,
     kualifikasi: Array.isArray(job.kualifikasi) ? job.kualifikasi.join(', ') : job.kualifikasi
   });
@@ -660,7 +660,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
                       <span className="text-slate-600">Kuota</span>
                     </div>
                     <span className="font-extrabold text-slate-900 text-right min-w-0">
-                      {job.kuota && Number(job.kuota) > 0 ? `${job.kuota} Orang` : '-'}
+                      {formatJobKuota(job.kuota)}
                     </span>
                   </div>
 
@@ -674,7 +674,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
                     </div>
                     <div className="text-right">
                       <span className={`font-extrabold text-xs sm:text-sm ${isExpired ? 'text-rose-600' : 'text-slate-900'}`}>
-                        {job.deadline ? formatDateDisplay(job.deadline) : '-'}
+                        {formatJobDeadline(job.deadline)}
                       </span>
                     </div>
                   </div>
